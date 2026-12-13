@@ -5,14 +5,8 @@ import os
 import sqlite3
 from pathlib import Path
 
-from backend.DataFetcher import refresh_database
-from backend.DataFetcher import DataFetcher
+from backend.DataFetcher import DataFetcher, refresh_database
 from backend.config import DEFAULT_DB_PATH, DEFAULT_RUNTIME_SOURCE, resolve_path
-from main.app import create_app
-
-
-PROJECT_ROOT = Path(__file__).resolve().parent
-DEFAULT_SAMPLE_SOURCE = PROJECT_ROOT / "sample_data" / "sample_listings.html"
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -105,6 +99,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+
+    # The CLI prepares the selected database before creating the Flask app.
+    os.environ["MEPHI_SKIP_EAGER_APP"] = "1"
+    from main.app import create_app
+
     db_path = _resolve_db_path(args.db_path)
 
     if args.skip_bootstrap:
@@ -120,6 +119,7 @@ def main() -> None:
     app = create_app(
         {
             "DB_PATH": str(db_path),
+            "AUTO_BOOTSTRAP_RUNTIME_DATASET": False,
             "TESTING": _env_flag("MEPHI_TESTING", False),
         }
     )
