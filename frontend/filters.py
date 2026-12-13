@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from backend.identity import listing_key
 from datetime import datetime
 
 from backend.config import DEFAULT_DB_PATH, resolve_path
@@ -585,7 +586,7 @@ def build_listing_detail_context(listing_id, db_path=None, form=None, user_weigh
                 -item.get("scores", {}).get("object_score", 0),
             ),
         )[:3])["items"]
-    snapshot_key = _dedupe_signature(detailed_listing) if detailed_listing else None
+    snapshot_key = listing_key(detailed_listing) if detailed_listing else None
     raw_snapshots = load_price_snapshots_from_db(db_path=db_path, snapshot_key=snapshot_key)
     price_history = [
         {"created_at": item.get("captured_at"), "price": item.get("price", 0)}

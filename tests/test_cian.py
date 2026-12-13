@@ -47,6 +47,12 @@ def test_refresh_and_serve(tmp_path):
     client = app.test_client()
     assert "Долгопрудная" in client.get("/").get_data(as_text=True)
     assert client.get("/map").status_code == 200
+    from frontend.filters import build_listing_detail_context
+    with closing(sqlite3.connect(db)) as conn:
+        listing_id = conn.execute("SELECT id FROM listings").fetchone()[0]
+    detail = build_listing_detail_context(listing_id, db_path=str(db))
+    assert detail["price_history_summary"]["delta"] == 105000
+    assert client.get(f"/listing/{listing_id}").status_code == 200
     assert "13230000" in client.get("/api/listings").get_data(as_text=True)
 
 

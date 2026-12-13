@@ -12,6 +12,7 @@ import re
 import time
 from typing import cast
 from io import StringIO
+from backend.identity import listing_key
 from urllib.parse import urljoin, urlparse
 
 import chardet
@@ -100,16 +101,6 @@ def _extract_house_number(address: str) -> int:
         return 1
     digits = re.search(r"\d+", match.group(1))
     return int(digits.group()) if digits else 1
-
-
-def _snapshot_signature(item: dict[str, object]) -> str:
-    address = " ".join(str(item.get("address") or "").lower().split())
-    district = " ".join(str(item.get("district") or "").lower().split())
-    price_value = str(item.get("price") or 0).replace(" ", "").replace(",", ".")
-    rooms_tokens = str(item.get("rooms") or "0").split()
-    price = round(float(price_value), -4)
-    rooms = int(rooms_tokens[0]) if rooms_tokens else 0
-    return f"{address}|{district}|{price}|{rooms}"
 
 
 def _normalize_district_name(name: str) -> str:
@@ -1335,7 +1326,7 @@ class DataFetcher:
                 VALUES (?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))
                 """,
                 (
-                    _snapshot_signature(item),
+                    listing_key(item),
                     item.get("address", ""),
                     item.get("district", ""),
                     item.get("price", 0),
