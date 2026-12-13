@@ -97,10 +97,9 @@ class Listing:
         if not self.map_point and self.lat and self.lon:
             self.map_point = f"{self.lat:.6f},{self.lon:.6f}"
 
-        if self.price_per_m2 in (None, "", 0, 0.0):
-            self.price_per_m2 = round(self.price / self.area, 2) if self.area > 0 else 0.0
-        else:
-            self.price_per_m2 = _to_float(self.price_per_m2)
+        self.price_per_m2 = _to_float(self.price_per_m2)
+        if self.price_per_m2 == 0 and self.area > 0:
+            self.price_per_m2 = round(self.price / self.area, 2)
 
     @property
     def coords(self):
