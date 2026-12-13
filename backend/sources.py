@@ -84,7 +84,7 @@ class SnapshotWriter(DataFetcher):
             existing = {listing_key(r): r for r in self._load_listings_from_connection(conn)}
             observations = []
             added = drops = 0
-            for row in self._apply_geocoding_pipeline(rows, conn=conn):
+            for row in self._apply_geocoding_pipeline(rows, conn=conn, unique_by_listing=True):
                 old = existing.get(listing_key(row))
                 if old:
                     drops += row["price"] < old["price"]
@@ -135,11 +135,9 @@ class SnapshotWriter(DataFetcher):
 
 
 def publish(inputs, db, minimum=1, preview=False):
-    offers = collect(inputs)
+    rows = collect(inputs)
     writer = SnapshotWriter(source=PAGE, db_path=str(db),
                             config=AppConfig(remote_geocoding_enabled=False))
-    rows = list({(writer.normalize_address(r["address"]), r["price"], r["rooms"],
-                  writer.normalize_district(r["district"])): r for r in offers}.values())
     if len(rows) < max(1, minimum):
         raise ValueError(f"Недостаточно объявлений ({len(rows)}). База не изменена.")
     if preview:

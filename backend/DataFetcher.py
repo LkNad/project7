@@ -793,7 +793,8 @@ class DataFetcher:
             return remote_result
         return self._request_fallback_geocoder(address, district)
 
-    def _apply_geocoding_pipeline(self, raw_items: list[dict], conn: sqlite3.Connection | None = None) -> list[dict]:
+    def _apply_geocoding_pipeline(self, raw_items: list[dict], conn: sqlite3.Connection | None = None,
+                                  *, unique_by_listing=False) -> list[dict]:
         cache = self._load_geocode_cache(conn)
         processed = []
         seen = set()
@@ -813,7 +814,9 @@ class DataFetcher:
             item["district"] = self.normalize_district(str(item.get("district") or ""))
             item["address"] = self.normalize_address(item.get("address", ""))
             candidate = Listing.from_raw(item)
-            dedupe_key = (candidate.address, candidate.price, candidate.rooms, candidate.district)
+            dedupe_key = listing_key(item) if unique_by_listing else (
+                candidate.address, candidate.price, candidate.rooms, candidate.district
+            )
             if dedupe_key in seen:
                 continue
             seen.add(dedupe_key)

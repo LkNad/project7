@@ -158,6 +158,8 @@ def _source_signature(item):
 
 
 def _dedupe_signature(item):
+    if item.get("url"):
+        return listing_key(item)
     address = " ".join(str(item.get("address") or "").lower().split())
     district = " ".join(str(item.get("district") or "").lower().split())
     price = round(float(item.get("price") or 0), -4)

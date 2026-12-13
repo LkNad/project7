@@ -33,7 +33,7 @@ def test_combined_snapshot(tmp_path):
 
 def test_reference_csv_preserves_distinct_addresses(tmp_path):
     source = Path(__file__).parents[1] / "sample_data" / "city_price_map_requests.csv"
-    assert publish([("csv", source)], tmp_path / "sample.db", preview=True) == 159
+    assert publish([("csv", source)], tmp_path / "sample.db", preview=True) == 160
 
 
 def test_partial_import_keeps_ids_history_and_survives_startup(tmp_path):
@@ -73,3 +73,13 @@ def test_failed_report_rolls_back_batch(tmp_path, monkeypatch):
     with closing(sqlite3.connect(db)) as conn:
         assert conn.execute("SELECT price FROM listings").fetchone()[0] == 13125000
         assert conn.execute("SELECT COUNT(*) FROM listing_price_snapshots").fetchone()[0] == 1
+
+
+def test_separate_offers_in_one_building(tmp_path):
+    from frontend.filters import load_data_from_db
+
+    db = tmp_path / "offers.db"
+    other = HTML.replace("123456789", "123456790").replace("52,5", "55,5")
+    assert publish([("cian", HTML + other)], db) == 2
+    rows, error = load_data_from_db(str(db))
+    assert not error and len(rows) == 2
