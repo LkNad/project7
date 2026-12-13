@@ -1,188 +1,92 @@
-# Аналитика рынка недвижимости
+# CityPriceMap — интерактивный анализ рынка недвижимости
 
-Веб-приложение на Flask для импорта, хранения, фильтрации и визуального просмотра объявлений о недвижимости. Проект использует единую SQLite-схему, stateless-подход в веб-слое и воспроизводимый поток импорта данных из HTML, URL или встроенного тестового набора.
+CityPriceMap помогает сравнить квартиры на одной карте. Задайте бюджет, район и число комнат, откройте карточки объявлений и сопоставьте цену, площадь и транспортную доступность. Понравившиеся варианты можно сохранить в подборку.
 
-## Возможности
+**Python 3.11+ · Flask · SQLite · pytest**
 
-- импорт объявлений из локального HTML-файла, URL или встроенного тестового датасета;
-- хранение данных в SQLite по единой схеме [`listings`](backend/queries.py);
-- фильтрация по цене, району и числу комнат;
-- визуализации в виде столбчатой, круговой, линейной диаграммы и таблицы;
-- поставляемые примеры данных и автоматические тесты на [`pytest`](requirements.txt);
-- запуск в development через Flask и в production через [`waitress`](requirements.txt).
+## Быстрый старт
 
-## Структура каталогов
-
-- [`manage_data.py`](manage_data.py) — CLI для merge/clean/rebuild датасета и runtime-БД;
-- [`run_project.py`](run_project.py) — основной скрипт запуска приложения с автоподготовкой базы данных;
-- [`backend/`](backend/) — импорт, схема БД, модели и SQL-запросы;
-- [`frontend/`](frontend/) — фильтрация, подготовка контекста и шаблоны UI;
-- [`main/`](main/) — фабрика Flask-приложения;
-- [`tests/`](tests/) — автоматические тесты и фикстуры;
-- [`sample_data/`](sample_data/) — поставляемые примеры данных для импорта и демонстрации.
-
-## Требования
-
-- Python 3.11+;
-- Windows, Linux или macOS;
-- доступ к установке зависимостей из [`requirements.txt`](requirements.txt).
-
-## Установка
+Скачайте архив проекта или клонируйте репозиторий через Git.
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+git clone https://github.com/LkNad/project7.git
+cd project7
 ```
 
-## Конфигурация
+Запускайте команды из каталога с [run_project.py](run_project.py). Выберите блок для своей системы. Активировать окружение отдельно не нужно.
 
-Поддерживаются переменные окружения:
+### Windows · PowerShell
 
-- `MEPHI_DB_PATH` — путь к SQLite-файлу базы данных;
-- `MEPHI_REQUEST_TIMEOUT` — таймаут HTTP-запроса при импорте;
-- `MEPHI_TEST_DATASET` — имя встроенного тестового набора;
-- `MEPHI_REMOTE_GEOCODING` — включить внешний geocoder (`0` по умолчанию, рекомендуется для локальной разработки);
-- `MEPHI_GEOCODER_MIN_DELAY` — минимальная задержка между запросами к geocoder;
-- `MEPHI_GEOCODER_EMAIL` — email для controlled refresh через Nominatim;
-- `FLASK_HOST` — адрес Flask-сервера;
-- `FLASK_PORT` — порт Flask-сервера;
-- `FLASK_DEBUG` — режим отладки (`1`/`true` для включения);
-- `MEPHI_TESTING` — внутренний флаг тестового запуска.
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe run_project.py
+```
 
-Если `MEPHI_DB_PATH` не задан, используется [`data.db`](data.db).
-
-## Инициализация и импорт данных
-
-Проект поддерживает импорт через [`backend.DataFetcher`](backend/DataFetcher.py).
-
-### Явный CLI для датасета и rebuild
-
-Локальная рекомендация: держать `MEPHI_REMOTE_GEOCODING=0` и использовать fallback-геокодинг. Remote geocoding включать только для controlled refresh.
+### Linux и macOS
 
 ```bash
-python manage_data.py clean-csv --path sample_data/city_price_map_requests.csv
-python manage_data.py merge-csv --base sample_data/city_price_map_requests.csv --extra C:\path\to\new.csv
-python manage_data.py rebuild-db --source sample_data/city_price_map_requests.csv
-python manage_data.py rebuild-db --source sample_data/city_price_map_requests.csv --remote-geocoding
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python run_project.py
 ```
 
-### Встроенный тестовый набор
+Откройте [http://127.0.0.1:5000](http://127.0.0.1:5000). При первом запуске приложение заполнит пустую базу SQLite из [CSV с объявлениями](sample_data/city_price_map_requests.csv). При следующих запусках оно использует сохранённые записи. Для остановки сервера нажмите Ctrl+C в терминале.
+
+Далее вместо `python` подставляйте `.\.venv\Scripts\python.exe` в PowerShell или `.venv/bin/python` в Linux и macOS.
+
+## Что попробовать на карте
+
+1. Выберите район и число комнат. Сравните список объявлений с отметками на карте.
+2. Задайте верхнюю границу цены. Если список пуст, увеличьте бюджет или снимите ограничение по району.
+3. Откройте два варианта с близкой ценой. Сопоставьте площадь, время до метро и итоговые баллы.
+4. Войдите в аккаунт, чтобы сохранить выбранные объекты в подборку.
+
+### Как читать оценку
+
+[Алгоритм ранжирования](backend/scoring/engine.py) объединяет несколько критериев с заданными весами. У двух квартир с одинаковой ценой могут различаться баллы из-за расположения и других характеристик. При сравнении проверяйте исходные поля карточки.
+
+Баллы отражают правила учебного прототипа. По ним нельзя определить рыночную стоимость квартиры или будущую доходность. Координаты могут быть приблизительными, а оценка инфраструктуры не подтверждает наличие конкретной школы или парка рядом с домом.
+
+## Данные и запуск сервера
+
+Для проверки импорта используйте отдельную базу. Следующая команда загрузит [HTML-пример](sample_data/sample_listings.html) в новую базу `demo.db` и запустит приложение.
 
 ```bash
-python -c "from backend.DataFetcher import refresh_database; refresh_database(source='test://default', reset=True)"
+python run_project.py --db-path demo.db --source sample_data/sample_listings.html
 ```
 
-### Импорт из поставляемого HTML-примера
+В качестве источника также подходят CSV, URL поддерживаемой страницы и встроенный набор `test://default`. Импорт зависит от структуры HTML. Если база уже заполнена, смена `--source` сама по себе не заменит записи.
+
+| Параметр запуска | Назначение |
+| --- | --- |
+| `--db-path` | Выбор файла SQLite. По умолчанию используется `data.db` |
+| `--reset-db` | Пересоздание таблицы объявлений с потерей прежних записей. Сначала сохраните копию базы |
+| `--skip-bootstrap` | Запуск без автоматической подготовки базы |
+| `--host` и `--port` | Адрес и порт сервера |
+| `--production` | Запуск через Waitress |
+| `--debug` | Отладка при локальной разработке |
+
+### Настройки окружения
+
+- `MEPHI_DB_PATH` задаёт путь к базе, `MEPHI_REQUEST_TIMEOUT` — тайм-аут запроса при импорте, `MEPHI_TEST_DATASET` — тестовый набор.
+- `MEPHI_REMOTE_GEOCODING` управляет внешним геокодированием. Для локальной работы оставьте `0`. При сетевом обновлении учитывайте `MEPHI_GEOCODER_MIN_DELAY` и `MEPHI_GEOCODER_EMAIL`.
+- `FLASK_HOST`, `FLASK_PORT` и `FLASK_DEBUG` задают параметры сервера. `MEPHI_TESTING` используется для тестового запуска.
+
+## Структура проекта
+
+| Путь | Что здесь находится |
+| --- | --- |
+| [main/app.py](main/app.py) | Создание Flask-приложения и маршруты |
+| [backend/DataFetcher.py](backend/DataFetcher.py) | Загрузка и обработка объявлений |
+| [backend/queries.py](backend/queries.py) | Схема SQLite и запросы к данным |
+| [frontend/](frontend/) | Фильтры, шаблоны и интерфейс карты |
+| [manage_data.py](manage_data.py) | Очистка и объединение CSV, пересборка базы |
+| [sample_data/](sample_data/) | Примеры для локального запуска |
+| [tests/](tests/) | Автоматические проверки и тестовые данные |
+
+## Тесты
 
 ```bash
-python -c "from backend.DataFetcher import refresh_database; refresh_database(source='sample_data/sample_listings.html', reset=True)"
+python -m pytest -q
 ```
-
-### Импорт из URL
-
-```bash
-python -c "from backend.DataFetcher import refresh_database; refresh_database(source='https://example.test/listings')"
-```
-
-После импорта данные попадают в таблицу [`listings`](backend/queries.py).
-
-## Запуск приложения
-
-### Development-режим
-
-Рекомендуемый способ запуска проекта:
-
-```bash
-python run_project.py
-```
-
-Скрипт [`run_project.py`](run_project.py) автоматически проверяет SQLite-базу и, если она пустая или отсутствует, загружает стартовые данные из [`sample_data/city_price_map_requests.csv`](sample_data/city_price_map_requests.csv).
-
-Для локальной разработки рекомендуется оставить внешний geocoding выключенным:
-
-```bash
-set MEPHI_REMOTE_GEOCODING=0 && python run_project.py
-```
-
-По умолчанию приложение стартует на `127.0.0.1:5000`. При необходимости:
-
-```bash
-python run_project.py --host 0.0.0.0 --port 5000 --debug
-```
-
-Принудительно пересоздать таблицу и заново загрузить данные:
-
-```bash
-python run_project.py --reset-db
-```
-
-### Production-режим через Waitress
-
-Так как в проекте уже используется [`waitress`](requirements.txt), production-запуск рекомендуется выполнять через единый скрипт:
-
-```bash
-python run_project.py --production --host 0.0.0.0 --port 5000
-```
-
-При работе с альтернативной БД:
-
-```bash
-python run_project.py --production --db-path sample_data/demo.db --source sample_data/sample_listings.html
-```
-
-## Тестирование
-
-Автотесты покрывают:
-
-- парсинг HTML и встроенного набора в [`backend/DataFetcher.py`](backend/DataFetcher.py);
-- фильтрацию и формирование контекста в [`frontend/filters.py`](frontend/filters.py);
-- интеграцию главной страницы [`index()`](main/app.py:24);
-- согласованность схемы БД, чтение данных и сценарии пустой/тестовой базы.
-
-Запуск всех тестов:
-
-```bash
-pytest -q
-```
-
-Запуск только интеграционных тестов Flask:
-
-```bash
-pytest -q tests/test_app.py
-```
-
-## Сценарии использования
-
-### 1. Подготовить демонстрационную БД
-
-```bash
-python manage_data.py rebuild-db --source sample_data/sample_listings.html --db-path sample_data/demo.db
-```
-
-### 2. Запустить приложение на этой БД
-
-```bash
-set MEPHI_DB_PATH=sample_data/demo.db && set MEPHI_REMOTE_GEOCODING=0 && python run_project.py
-```
-
-### 3. Проверить UI
-
-- открыть главную страницу;
-- убедиться, что отображаются карточки, таблица и сводка;
-- применить фильтры по цене, району и комнатам;
-- при пустой базе увидеть корректное сообщение о пустых данных.
-
-## Поставляемые артефакты данных
-
-- [`sample_data/sample_listings.html`](sample_data/sample_listings.html) — воспроизводимый HTML-пример для импорта;
-- [`sample_data/city_price_map_requests.csv`](sample_data/city_price_map_requests.csv) — основной runtime-CSV после merge/clean;
-- [`tests/fixtures/sample_listings.html`](tests/fixtures/sample_listings.html) — тестовая HTML-фикстура;
-- встроенный набор `test://default` в [`backend/DataFetcher.py`](backend/DataFetcher.py).
-
-## Примечания по качеству поставки
-
-- зависимости в [`requirements.txt`](requirements.txt) очищены от лишних пакетов;
-- запуск приложения не привязан к debug-режиму по умолчанию;
-- тесты работают на изолированных временных SQLite-базах;
-- документация синхронизирована с текущей архитектурой проекта.
