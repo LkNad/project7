@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from backend.sources import trends
+
 from flask import Blueprint, current_app, make_response, render_template, request
 
 from frontend.filters import build_district_detail_context, build_listing_detail_context, build_page_context
@@ -74,6 +76,12 @@ def methodology_page():
 
 @workspace_bp.route("/data-quality", methods=["GET"], endpoint="data_quality_page")
 def data_quality_page():
-    context = {"quality": load_data_quality(current_app.config.get("DB_PATH"))}
+    db = current_app.config.get("DB_PATH")
+    runs = trends(db) if db else []
+    quality = load_data_quality(db)
+    if runs:
+        quality.update(dataset_path="Импортированные источники", raw_rows=runs[0]["count"],
+                       dropped_rows=0, metadata={})
+    context = {"quality": quality, "runs": runs}
     response = make_response(render_template("data_quality.html", **context))
     return set_visitor_cookie(response, get_or_create_visitor_id())

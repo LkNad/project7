@@ -1,17 +1,16 @@
 """Refresh a dedicated CityPriceMap snapshot from Cian search results."""
 import argparse
-from contextlib import closing
+import time
 from pathlib import Path
 import sqlite3
 
 import requests
 
 from backend.cian import BASE, parse_page
-from backend.config import AppConfig
-from backend.DataFetcher import DataFetcher
+from backend.sources import PAGE, publish, trends
 
 DB = Path(__file__).resolve().with_name("cian.db")
-PAGE = BASE + "/kupit-kvartiru/"
+
 
 
 def download():
@@ -54,34 +53,27 @@ def browser_pages():
 
 
 def refresh(pages, db=DB, minimum=1, replace=False):
-    offers = {}
-    for page in pages:
-        for row in parse_page(page):
-            offers[row["url"]] = row
-    # Match the importer's address-based duplicate key before applying safety limits.
-    fetcher = DataFetcher(source=PAGE, db_path=str(db),
-                          config=AppConfig(remote_geocoding_enabled=False))
-    rows = list({(fetcher.normalize_address(r["address"]), r["price"], r["rooms"],
-                  fetcher.normalize_district(r["district"])): r for r in offers.values()}.values())
-    if len(rows) < max(1, minimum):
-        raise ValueError(f"Недостаточно объявлений ({len(rows)}). База не изменена.")
-    if db.exists() and db.stat().st_size:
-        with closing(sqlite3.connect(db)) as conn:
-            old, foreign = conn.execute(
-                "SELECT COUNT(*), COUNT(CASE WHEN source IS NOT ? THEN 1 END) FROM listings",
-                (PAGE,),
-            ).fetchone()
-        if foreign:
-            raise ValueError("В базе есть данные другого источника. Выберите новый файл.")
-        if old > len(rows) and not replace:
-            raise ValueError(f"Новый снимок меньше прежнего ({len(rows)} < {old}). "
-                             "Проверьте входные файлы или укажите --allow-smaller.")
-    return len(fetcher.refresh_database(listings=rows, reset=False))
+    return publish((("cian", page) for page in pages), db, minimum, replace)
+
+
+def inputs(args):
+    for path in args.csv or []:
+        yield "csv", path
+    if args.browser:
+        for page in browser_pages():
+            yield "cian", page
+    elif args.online:
+        yield "cian", download()
+    for path in args.html or []:
+        yield "cian", path.read_text(encoding="utf-8-sig")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Снимок продажи квартир Москвы для CityPriceMap")
-    source = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument("--csv", nargs="+", type=Path, help="Одна или несколько выгрузок CSV")
+    parser.add_argument("--preview", action="store_true", help="Проверка без записи")
+    parser.add_argument("--repeat-minutes", type=int, help="Интервал чтения локальных файлов")
+    source = parser.add_mutually_exclusive_group()
     source.add_argument("--html", nargs="+", type=Path, help="Сохранённые страницы UTF-8")
     source.add_argument("--browser", action="store_true", help="Открыть выдачу в Microsoft Edge")
     source.add_argument("--online", action="store_true", help=f"Один запрос к {PAGE}")
@@ -89,20 +81,33 @@ def main():
     parser.add_argument("--minimum", type=int, default=1, help="Минимум объектов для обновления")
     parser.add_argument("--allow-smaller", action="store_true", help="Разрешить меньший снимок")
     args = parser.parse_args()
+    if not any((args.csv, args.html, args.browser, args.online)):
+        parser.error("Нужен хотя бы один источник")
+    interval = args.repeat_minutes
+    if interval is not None and (interval < 1 or args.online or args.browser or args.preview):
+        parser.error("Периодический импорт доступен только для локальных файлов, минимум 1 минута")
     db = args.db_path.resolve()
-    try:
-        if args.browser:
-            pages = browser_pages()
-        elif args.online:
-            pages = [download()]
-        else:
-            pages = (p.read_text(encoding="utf-8-sig") for p in args.html)
-        count = refresh(pages, db, args.minimum, args.allow_smaller)
-    except (ValueError, OSError, sqlite3.Error, requests.RequestException) as exc:
-        parser.exit(1, f"Ошибка импорта: {exc}\n")
-    print(f"Загружено объектов: {count}. База: {db}")
-    print(f'python run_project.py --skip-bootstrap --db-path "{db}"')
+    while True:
+        try:
+            count = publish(inputs(args), db, args.minimum, args.allow_smaller, args.preview)
+            if args.preview:
+                print(f"Проверка без записи. Объектов: {count}")
+                return
+            report = trends(db, 1)[0]
+            print(f"Загружено: {count}. Новых: {report['new']}. Снижений цены: {report['drops']}. "
+                  f"Медиана: {report['median']:,.0f} ₽/м²")
+            print(f'python run_project.py --skip-bootstrap --db-path "{db}"', flush=True)
+        except (ValueError, OSError, sqlite3.Error, requests.RequestException) as exc:
+            if interval is None:
+                parser.exit(1, f"Ошибка импорта: {exc}\n")
+            print(f"Пропуск обновления: {exc}", flush=True)
+        if interval is None:
+            return
+        time.sleep(interval * 60)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("Импорт остановлен.")

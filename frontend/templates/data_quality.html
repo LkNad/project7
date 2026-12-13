@@ -22,13 +22,41 @@
                     <a href="{{ url_for('workspace.map_page') }}" class="nav-link">Карта</a>
                 </div>
             </nav>
+            {% if runs %}
+            <section class="premium-panel analytics-layer">
+                <span class="section-kicker">История импорта</span>
+                <h2>Как менялась выборка</h2>
+                <p class="section-note">Последние 30 загрузок · время UTC · цены предложения.
+                    Новые и выбывшие объекты определяются относительно предыдущего снимка.
+                    При первой загрузке все объекты считаются новыми.</p>
+                {% for run in runs %}
+                <details {% if loop.first %}open{% endif %}>
+                    <summary style="cursor:pointer;padding:12px 0">
+                        {{ run.utc[:19]|replace('T', ' ') }} · {{ run.count }} объявлений ·
+                        медиана {{ "{:,.0f}".format(run.median).replace(",", " ") }} ₽/м²
+                    </summary>
+                    <p>Новых {{ run.new }} · Выбыло {{ run.removed }} · Снижение цены у {{ run.drops }}</p>
+                    <details>
+                        <summary style="cursor:pointer">Медианы по районам</summary>
+                        <table style="width:100%;text-align:left">
+                            <tr><th>Район</th><th>Объекты</th><th>₽/м²</th></tr>
+                            {% for name, stats in run.districts|dictsort %}
+                            <tr><td>{{ name }}</td><td>{{ stats.count }}</td>
+                                <td>{{ "{:,.0f}".format(stats.median).replace(",", " ") }}</td></tr>
+                            {% endfor %}
+                        </table>
+                    </details>
+                </details>
+                {% endfor %}
+            </section>
+            {% endif %}
             <section class="premium-panel analytics-header detail-hero-panel">
                 <div class="analytics-hero-copy">
                     <span class="section-kicker">Качество данных</span>
                     <h3>Состояние runtime-датасета и геокодинга</h3>
                     <p class="section-note">Страница показывает, сколько объектов загружено в базу, откуда взялись координаты и сколько строк было отброшено при очистке CSV.</p>
                     {% if not quality.remote_geocoding_enabled %}
-                    <p class="section-note data-quality-warning">Точные адресные координаты сейчас не строятся, потому что remote geocoding выключен. В текущем CSV нет колонок `lat/lon`, поэтому все 159 точек рассчитаны через `deterministic-local`.</p>
+                    <p class="section-note data-quality-warning">Точные адресные координаты сейчас не строятся, потому что remote geocoding выключен. Проверяйте источник координат в карточке объекта.</p>
                     {% endif %}
                 </div>
             </section>

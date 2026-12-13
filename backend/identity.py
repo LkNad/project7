@@ -9,7 +9,9 @@ def listing_key(item):
             host = url.hostname.lower().removeprefix("www.")
             path = url.path.rstrip("/")
             if host == "cian.ru" and path.startswith("/sale/flat/"):
-                return host + path
+                # The bundled CSV reuses some Cian URLs for different addresses.
+                address = " ".join(str(item.get("address") or "").lower().split())
+                return host + path + "|" + address
             return host + path + ("?" + url.query if url.query else "")
     except ValueError:
         pass
