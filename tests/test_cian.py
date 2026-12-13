@@ -63,12 +63,10 @@ def test_snapshot_guards(tmp_path):
     two = HTML + HTML.replace("123456789", "123456790").replace("14к4", "14к5")
     assert refresh([two], db) == 2
     before = db.read_bytes()
-    with pytest.raises(ValueError, match="меньше"):
-        refresh([HTML], db)
     with pytest.raises(ValueError, match="Недостаточно"):
-        refresh([HTML], db, minimum=3, replace=True)
+        refresh([HTML], db, minimum=3)
     assert db.read_bytes() == before
-    assert refresh([HTML], db, replace=True) == 1
+    assert refresh([HTML], db) == 1
 
 
 def test_challenge_is_not_a_listing():
@@ -103,3 +101,11 @@ def test_reject_scheduled_live_requests(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         cian_import.main()
     assert exc.value.code == 2
+
+
+def test_rendered_metro_labels():
+    html = HTML.replace('data-name="UndergroundLabel">Физтех', 'data-name="GeoLabel">м. Физтех')
+    html = html.replace("8 мин. пешком", "7 минут пешком").replace(
+        "м. Физтех</span>", 'м. Физтех</span><a data-name="GeoLabel">14к4</a>')
+    row, = parse_page(html)
+    assert (row["metro_station"], row["metro_time_min"]) == ("Физтех", 7)

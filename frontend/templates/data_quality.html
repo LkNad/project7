@@ -27,15 +27,15 @@
                 <span class="section-kicker">История импорта</span>
                 <h2>Как менялась выборка</h2>
                 <p class="section-note">Последние 30 загрузок · время UTC · цены предложения.
-                    Новые и выбывшие объекты определяются относительно предыдущего снимка.
-                    При первой загрузке все объекты считаются новыми.</p>
+                    Медианы рассчитаны по всей базе. Объявления из прошлых загрузок остаются
+                    в подборке, даже если их уже нет в выдаче. Проверяйте актуальность по ссылке.</p>
                 {% for run in runs %}
                 <details {% if loop.first %}open{% endif %}>
                     <summary style="cursor:pointer;padding:12px 0">
                         {{ run.utc[:19]|replace('T', ' ') }} · {{ run.count }} объявлений ·
                         медиана {{ "{:,.0f}".format(run.median).replace(",", " ") }} ₽/м²
                     </summary>
-                    <p>Новых {{ run.new }} · Выбыло {{ run.removed }} · Снижение цены у {{ run.drops }}</p>
+                    <p>Новых {{ run.new }} · {% if run.updated is defined %}Обновлено {{ run.updated }}{% else %}Выбыло {{ run.removed }}{% endif %} · Снижение цены у {{ run.drops }}</p>
                     <details>
                         <summary style="cursor:pointer">Медианы по районам</summary>
                         <table style="width:100%;text-align:left">

@@ -1,5 +1,6 @@
-"""Refresh a dedicated CityPriceMap snapshot from Cian and local feeds."""
+"""Accumulate CityPriceMap listings from Cian and local feeds."""
 import argparse
+import os
 import time
 from pathlib import Path
 import sqlite3
@@ -7,9 +8,10 @@ import sqlite3
 import requests
 
 from backend.cian import BASE, CARD, parse_page
+from backend.config import resolve_path
 from backend.sources import PAGE, publish, trends
 
-DB = Path(__file__).resolve().with_name("cian.db")
+DB = resolve_path(os.getenv("MEPHI_DB_PATH"))
 
 
 def download():
@@ -77,8 +79,8 @@ def browser_pages():
         raise ValueError(f"Ошибка Edge или ввода: {exc}") from exc
 
 
-def refresh(pages, db=DB, minimum=1, replace=False):
-    return publish((("cian", page) for page in pages), db, minimum, replace)
+def refresh(pages, db=DB, minimum=1):
+    return publish((("cian", page) for page in pages), db, minimum)
 
 
 def inputs(args):
@@ -102,24 +104,23 @@ def main():
     source.add_argument("--html", nargs="+", type=Path, help="Сохранённые страницы UTF-8")
     source.add_argument("--browser", action="store_true", help="Открыть выдачу в Microsoft Edge")
     source.add_argument("--online", action="store_true", help=f"Один запрос к {PAGE}")
-    parser.add_argument("--db-path", type=Path, default=DB, help="Отдельный файл SQLite")
+    parser.add_argument("--db-path", type=Path, default=DB, help="Общая база SQLite (по умолчанию data.db)")
     parser.add_argument("--minimum", type=int, default=1, help="Минимум объектов для обновления")
-    parser.add_argument("--allow-smaller", action="store_true", help="Разрешить меньший снимок")
     args = parser.parse_args()
     if not any((args.csv, args.html, args.browser, args.online)):
         parser.error("Нужен хотя бы один источник")
     interval = args.repeat_minutes
     if interval is not None and (interval < 1 or args.online or args.browser or args.preview):
         parser.error("Периодический импорт доступен только для локальных файлов, минимум 1 минута")
-    db = args.db_path.resolve()
+    db = resolve_path(args.db_path)
     while True:
         try:
-            count = publish(inputs(args), db, args.minimum, args.allow_smaller, args.preview)
+            count = publish(inputs(args), db, args.minimum, preview=args.preview)
             if args.preview:
-                print(f"Проверка без записи. Объектов: {count}")
+                print(f"Проверка без записи. Во входном наборе: {count}")
                 return
             report = trends(db, 1)[0]
-            print(f"Загружено: {count}. Новых: {report['new']}. Снижений цены: {report['drops']}. "
+            print(f"В базе: {report['count']}. Обработано: {count}. Обновлено: {report['updated']}. Новых: {report['new']}. Снижений цены: {report['drops']}. "
                   f"Медиана: {report['median']:,.0f} ₽/м²")
             print(f'python run_project.py --skip-bootstrap --db-path "{db}"', flush=True)
         except (ValueError, OSError, sqlite3.Error, requests.RequestException) as exc:

@@ -1545,7 +1545,10 @@ class DataFetcher:
 
     def ensure_runtime_database(self, source: str | None = None, *, bootstrap_if_empty: bool = True) -> bool:
         schema_changed = self.ensure_database_compatibility()
-        needs_refresh = self._needs_test_dataset_refresh(source)
+        # A parser-managed collection may contain multiple sources by design.
+        with sqlite3.connect(self.db_path) as conn:
+            collection = self._table_exists(conn, "market_runs")
+        needs_refresh = not collection and self._needs_test_dataset_refresh(source)
         if bootstrap_if_empty and (not self.has_any_listings() or needs_refresh):
             effective_source = source or self.source or self.test_dataset_name
             LOGGER.warning(

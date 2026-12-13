@@ -52,7 +52,9 @@ def parse_card(card):
         return None
     floor = re.search(r"(\d+)\s*/\s*(\d+)\s*эт", title)
     metro = text(card.select_one('[data-name="UndergroundLabel"]'))
-    walk = re.search(r"(\d+)\s*мин\.?\s*пешком", text(card), re.I)
+    if not metro:
+        metro = next((x[3:] for x in geo if x.startswith("м. ")), "")
+    walk = re.search(r"(\d+)\s*мин(?:ут[аы]?|\.)?\s*пешком", text(card), re.I)
     count = int(rooms[1]) if rooms else 0
     kind = f"{count}-комн. квартира" if count else "Студия"
     return dict(url=url, address=", ".join(geo), district=district, rooms=count,
