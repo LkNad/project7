@@ -48,3 +48,36 @@ def test_refresh_and_serve(tmp_path):
     assert "Долгопрудная" in client.get("/").get_data(as_text=True)
     assert client.get("/map").status_code == 200
     assert "13230000" in client.get("/api/listings").get_data(as_text=True)
+
+
+def test_snapshot_guards(tmp_path):
+    from cian_import import refresh
+
+    db = tmp_path / "cian.db"
+    two = HTML + HTML.replace("123456789", "123456790").replace("14к4", "14к5")
+    assert refresh([two], db) == 2
+    before = db.read_bytes()
+    with pytest.raises(ValueError, match="меньше"):
+        refresh([HTML], db)
+    with pytest.raises(ValueError, match="Недостаточно"):
+        refresh([HTML], db, minimum=3, replace=True)
+    assert db.read_bytes() == before
+    assert refresh([HTML], db, replace=True) == 1
+
+
+def test_challenge_is_not_a_listing():
+    with pytest.raises(ValueError, match="проверку"):
+        parse_page("<js-challenge-loader></js-challenge-loader>" + HTML)
+
+
+def test_online_request(monkeypatch):
+    import cian_import
+
+    def fake_get(url, **kwargs):
+        assert url == "https://www.cian.ru/kupit-kvartiru/"
+        assert not kwargs["allow_redirects"] and kwargs["timeout"]
+        return type("Response", (), dict(status_code=200, content=HTML.encode(),
+                                         headers={"Content-Type": "text/html"}))()
+
+    monkeypatch.setattr(cian_import.requests, "get", fake_get)
+    assert parse_page(cian_import.download())[0]["area"] == 52.5

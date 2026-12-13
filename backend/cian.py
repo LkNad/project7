@@ -62,6 +62,8 @@ def parse_card(card):
 
 def parse_page(html):
     soup = BeautifulSoup(html, "html.parser")
+    if soup.select_one("js-challenge-loader, form[action*=captcha]"):
+        raise ValueError("Циан запросил проверку доступа. Импорт остановлен.")
     result = {}
     for card in soup.select(CARD):
         row = parse_card(card)
