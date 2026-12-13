@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 
 
@@ -92,7 +92,7 @@ class Listing:
         self.geocode_source = _clean_text(self.geocode_source)
         self.geocode_confidence = _to_float(self.geocode_confidence)
         self.map_point = _clean_text(self.map_point)
-        self.created_at = self.created_at or datetime.utcnow().isoformat(timespec="seconds")
+        self.created_at = self.created_at or datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
 
         if not self.map_point and self.lat and self.lon:
             self.map_point = f"{self.lat:.6f},{self.lon:.6f}"
