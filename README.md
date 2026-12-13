@@ -73,6 +73,27 @@ python run_project.py --db-path demo.db --source sample_data/sample_listings.htm
 - `MEPHI_REMOTE_GEOCODING` управляет внешним геокодированием. Для локальной работы оставьте `0`. При сетевом обновлении учитывайте `MEPHI_GEOCODER_MIN_DELAY` и `MEPHI_GEOCODER_EMAIL`.
 - `FLASK_HOST`, `FLASK_PORT` и `FLASK_DEBUG` задают параметры сервера. `MEPHI_TESTING` используется для тестового запуска.
 
+### Как проверить импорт отдельно от основной базы
+
+Остановите сервер. Выберите свободное имя файла для проверки, поскольку `rebuild-db` пересоздаёт данные в указанной базе.
+
+```bash
+python manage_data.py rebuild-db --source sample_data/sample_listings.html --db-path check.db
+python run_project.py --db-path check.db --skip-bootstrap
+```
+
+Сравните адреса и цены в карточках с [исходным HTML](sample_data/sample_listings.html). Флаг `--skip-bootstrap` исключает автоматическую подгрузку основного CSV, если импорт не дал записей.
+
+Для объединения объявлений положите свой файл `extra.csv` в корень проекта. Запишите результат в отдельный CSV, чтобы сохранить исходный набор.
+
+```bash
+python manage_data.py merge-csv --base sample_data/city_price_map_requests.csv --extra extra.csv --output merged.csv
+python manage_data.py rebuild-db --source merged.csv --db-path merged.db
+python run_project.py --db-path merged.db
+```
+
+Справку по очистке CSV можно открыть командой `python manage_data.py clean-csv --help`.
+
 ## Структура проекта
 
 | Путь | Что здесь находится |
@@ -90,3 +111,14 @@ python run_project.py --db-path demo.db --source sample_data/sample_listings.htm
 ```bash
 python -m pytest -q
 ```
+
+Для отдельной проверки Flask выполните `python -m pytest -q tests/test_app.py`. В [тестах](tests/) используются временные базы и фиксированные примеры данных. Они позволяют повторить проверку импорта и фильтров без обращения к сайту объявлений.
+
+## Если что-то пошло не так
+
+| Симптом | Что проверить |
+| --- | --- |
+| Порт 5000 занят | Выполните `python run_project.py --port 5050` и откройте [порт 5050](http://127.0.0.1:5050) |
+| Python не находит Flask | Установите [зависимости](requirements.txt) тем же интерпретатором, которым запускаете сервер |
+| После замены CSV видны старые объявления | Укажите новый путь через `--db-path` и нужный файл через `--source`. Заполненная база сохраняет старые записи |
+| После фильтрации нет результатов | Сбросьте фильтры. Если список по-прежнему пуст, проверьте путь к базе и повторите импорт HTML-примера в отдельный файл |
