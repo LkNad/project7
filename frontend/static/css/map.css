@@ -1020,3 +1020,10 @@ body.map-page-body .workspace-nav-floating > div:first-child {
 .listing-marker-anchor.is-selected {z-index:10}
 .listing-marker-anchor.is-selected .map-price-pill {background:#064ecc;outline:3px solid white;box-shadow:0 0 0 8px #2469ec40}
 .listing-marker-pin.approx {border-radius:50%;border-style:dashed;outline:2px solid #fff9}
+#map-detail-metrics:has(article:nth-child(4)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+#map-detail-metrics strong {overflow-wrap:anywhere}
+@media(min-width:1100px) {
+    .map-detail-drawer[data-drawer-state="open"] {pointer-events:none}
+    .map-detail-drawer[data-drawer-state="open"] .map-detail-backdrop {display:none}
+    .map-detail-drawer[data-drawer-state="open"] .map-detail-panel {pointer-events:auto}
+}
