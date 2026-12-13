@@ -33,6 +33,57 @@ def run_import(pages, url, messages):
         messages.put(1)
 
 
+def windows_shortcut(event):
+    # Windows virtual keys stay the same when V and A produce Cyrillic letters.
+    action = {0x56: "<<Paste>>", 0x41: "<<SelectAll>>"}.get(event.keycode)
+    if action:
+        event.widget.event_generate(action)
+        return "break"
+
+
+def create_url_field(parent):
+    row = ttk.Frame(parent)
+    row.pack(fill="x", pady=(5, 12))
+    entry = ttk.Entry(row, exportselection=False)
+    entry.pack(side="left", fill="x", expand=True)
+
+    def paste(_event=None):
+        try:
+            value = entry.clipboard_get().strip()
+        except tk.TclError:
+            value = ""
+        if not value:
+            messagebox.showinfo("Вставка ссылки", "Сначала скопируйте ссылку в браузере.",
+                                parent=entry.winfo_toplevel())
+            return "break"
+        entry.delete(0, "end")
+        entry.insert(0, value)
+        entry.icursor("end")
+        entry.xview_moveto(0)
+        entry.focus_set()
+        return "break"
+
+    def select_all():
+        entry.focus_set()
+        entry.selection_range(0, "end")
+        entry.icursor("end")
+        return "break"
+
+    if entry.tk.call("tk", "windowingsystem") == "win32":
+        entry.bind("<Control-KeyPress>", windows_shortcut)
+    entry.bind("<<SelectAll>>", lambda event: select_all())
+    entry.bind("<<Paste>>", paste)
+    entry.bind("<Shift-Insert>", paste)
+    menu = tk.Menu(entry, tearoff=False)
+    menu.add_command(label="Вставить ссылку", command=paste)
+    menu.add_command(label="Выделить всё", command=select_all)
+    menu.add_command(label="Копировать", command=lambda: entry.event_generate("<<Copy>>"))
+    menu.add_command(label="Очистить", command=lambda: entry.delete(0, "end"))
+    entry.bind("<Button-3>", lambda event: menu.tk_popup(event.x_root, event.y_root))
+    ttk.Button(row, text="Вставить", command=paste).pack(side="left", padx=(8, 0))
+    return entry
+
+
 def main():
     window = tk.Tk()
     window.title("CityPriceMap  /  Импорт")
@@ -49,8 +100,7 @@ def main():
     pages.current(1)
     pages.pack(side="left", padx=8)
     ttk.Label(frame, text="Ссылка на выдачу с фильтрами (пусто — вся Москва)").pack(anchor="w")
-    url = ttk.Entry(frame)
-    url.pack(fill="x", pady=(5, 12))
+    url = create_url_field(frame)
     status = tk.StringVar(value="Готов к запуску")
     ttk.Label(frame, textvariable=status, font=("Segoe UI", 11, "bold")).pack(anchor="w")
     log = tk.Text(frame, height=10, wrap="word", bg="#11243b", fg="#eef6ff",
