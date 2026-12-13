@@ -40,7 +40,7 @@ class AppConfig:
             db_path=db_path,
             request_timeout=request_timeout,
             test_dataset_name=test_dataset_name,
-            remote_geocoding_enabled=cls._env_flag("MEPHI_REMOTE_GEOCODING", True),
+            remote_geocoding_enabled=cls._env_flag("MEPHI_REMOTE_GEOCODING", False),
             geocoder_endpoint=os.getenv("MEPHI_GEOCODER_ENDPOINT", "https://nominatim.openstreetmap.org/search"),
             geocoder_email=os.getenv("MEPHI_GEOCODER_EMAIL", ""),
             geocoder_min_delay=float(os.getenv("MEPHI_GEOCODER_MIN_DELAY", "1.0")),
