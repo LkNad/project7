@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from backend.identity import listing_key
+from backend.sources import PAGE, latest_ids
 from datetime import datetime
 
 from backend.config import DEFAULT_DB_PATH, resolve_path
@@ -644,13 +645,21 @@ def _apply_default_price_bounds(filters, filter_options, form=None):
 def build_page_context(form=None, db_path=None, user_weights=None):
     all_listings, load_error = load_data_from_db(db_path=db_path)
     current_filters = normalize_filters(form, user_weights=user_weights)
+    feed = form.get("feed") if form else None
+    if feed == "latest":
+        ids = latest_ids(_normalize_db_path(db_path)) if all_listings else set()
+        all_listings = [r for r in all_listings if r.get("id") in ids]
+    elif feed == "cian":
+        all_listings = [r for r in all_listings if r.get("source") == PAGE]
+    else:
+        feed = "all"
     focus_listing = _coerce_int(form.get("focus_listing"), None) if form else None
     enriched_listings, computed_districts, recommendations = enrich_listings(all_listings, current_filters)
-    districts = load_districts_from_db(db_path=db_path) or computed_districts
+    districts = (load_districts_from_db(db_path=db_path) if feed == "all" else None) or computed_districts
     filter_options = get_filter_options(enriched_listings, districts)
     current_filters = _apply_default_price_bounds(current_filters, filter_options, form=form)
     enriched_listings, computed_districts, recommendations = enrich_listings(all_listings, current_filters)
-    districts = load_districts_from_db(db_path=db_path) or computed_districts
+    districts = (load_districts_from_db(db_path=db_path) if feed == "all" else None) or computed_districts
     filtered_listings = filter_listings(enriched_listings, current_filters)
     filtered_districts = [district for district in districts if district["district_score"] >= current_filters["min_district_score"]]
     mode_key = _listing_primary_score_key(current_filters)
@@ -688,6 +697,7 @@ def build_page_context(form=None, db_path=None, user_weights=None):
     return {
         "current_filters": current_filters,
         "filter_options": filter_options,
+        "feed": feed,
         "listings": filtered_listings,
         "districts": filtered_districts,
         "summary": build_summary(filtered_listings),

@@ -34,7 +34,8 @@ def csv_rows(path):
 
 
 # Adapter identifier -> (persistent source label, parser for one input).
-SOURCES = {"csv": ("import:csv", csv_rows), "cian": (PAGE, parse_page)}
+SOURCES = {"csv": ("import:csv", csv_rows), "cian": (PAGE, parse_page),
+           "cian_rows": (PAGE, iter)}
 
 
 def collect(inputs):
@@ -61,6 +62,15 @@ def collect(inputs):
     return list(offers.values())
 
 
+def latest_ids(db):
+    runs = trends(db, 10)
+    if not runs:
+        return set()
+    batch = runs[0].get("batch")
+    group = [r for r in runs if r.get("batch") == batch] if batch else runs[:1]
+    return {i for run in group for i in run.get("listing_ids", [])}
+
+
 def trends(db, limit=30):
     with closing(sqlite3.connect(db)) as conn:
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_runs'").fetchone():
@@ -77,12 +87,13 @@ UPDATE = "UPDATE listings SET " + ", ".join(f"{field}=?" for field in FIELDS) + 
 class SnapshotWriter(DataFetcher):
     """Apply one observed batch while keeping unrelated listings and IDs intact."""
 
-    def merge(self, rows):
+    def merge(self, rows, batch=None):
         self.initialize_database()
         with closing(sqlite3.connect(self.db_path, timeout=15)) as conn, conn:
             conn.execute("BEGIN IMMEDIATE")
             existing = {listing_key(r): r for r in self._load_listings_from_connection(conn)}
             observations = []
+            ids = []
             added = drops = 0
             for row in self._apply_geocoding_pipeline(rows, conn=conn, unique_by_listing=True):
                 old = existing.get(listing_key(row))
@@ -108,14 +119,15 @@ class SnapshotWriter(DataFetcher):
                 else:
                     conn.execute(INSERT_LISTING, listing.to_db_tuple())
                     added += 1
+                ids.append(old["id"] if old else conn.execute("SELECT last_insert_rowid()").fetchone()[0])
                 observations.append(listing.to_dict())
             captured = datetime.now(timezone.utc).isoformat(timespec="seconds")
             self._record_price_snapshots(conn, [dict(r, created_at=captured) for r in observations])
             self._rebuild_districts(conn)
-            self._report(conn, captured, len(observations), added, drops)
+            self._report(conn, captured, ids, added, drops, batch)
             return len(observations)
 
-    def _report(self, conn, captured, observed, added, drops):
+    def _report(self, conn, captured, ids, added, drops, batch):
         conn.execute("CREATE TABLE IF NOT EXISTS market_runs "
                      "(id INTEGER PRIMARY KEY, report TEXT NOT NULL, prices TEXT NOT NULL)")
         listings = self._load_listings_from_connection(conn)
@@ -124,7 +136,8 @@ class SnapshotWriter(DataFetcher):
             if row["price_per_m2"] > 0:
                 groups[row["district"]].append(row["price_per_m2"])
         report = dict(
-            utc=captured, count=len(listings), observed=observed, updated=observed-added,
+            utc=captured, count=len(listings), observed=len(ids), updated=len(ids)-added,
+            listing_ids=ids, batch=batch,
             new=added, removed=0, drops=drops,
             median=median(x for values in groups.values() for x in values) if groups else 0,
             districts={k: dict(count=len(v), median=median(v)) for k, v in groups.items()},
@@ -134,7 +147,7 @@ class SnapshotWriter(DataFetcher):
                      (json.dumps(report, ensure_ascii=False), "{}"))
 
 
-def publish(inputs, db, minimum=1, preview=False):
+def publish(inputs, db, minimum=1, preview=False, batch=None):
     rows = collect(inputs)
     writer = SnapshotWriter(source=PAGE, db_path=str(db),
                             config=AppConfig(remote_geocoding_enabled=False))
@@ -142,4 +155,4 @@ def publish(inputs, db, minimum=1, preview=False):
         raise ValueError(f"Недостаточно объявлений ({len(rows)}). База не изменена.")
     if preview:
         return len(rows)
-    return writer.merge(rows)
+    return writer.merge(rows, batch=batch)

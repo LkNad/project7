@@ -156,9 +156,9 @@ def _geocode_quality_payload(item):
         }
     if geocode_source == "deterministic-local":
         return {
-            "geo_precision_label": "гео: fallback",
+            "geo_precision_label": "Примерное место",
             "geo_precision_tone": "watch",
-            "geo_precision_note": f"Локальная детерминированная точка, confidence {geocode_confidence:.2f}",
+            "geo_precision_note": "Метка рассчитана приблизительно. Проверьте адрес в объявлении.",
         }
     return {
         "geo_precision_label": "гео: unknown",
@@ -728,6 +728,7 @@ def build_map_context(listings, districts, map_mode="overall", recommendations=N
             confidence_score += 7
         confidence_score += min(4, len([reason for reason in item.get("recommendation_reasons", []) if str(reason).strip()])) * 6
         confidence_score += 4 if item.get("metro_station") else 0
+        item["approximate"] = item.get("geocode_source") == "deterministic-local"
         item["lat"] = display_lat
         item["lon"] = display_lon
         item["price_label"] = _format_price_short(item.get("price", 0))

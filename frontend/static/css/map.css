@@ -1001,3 +1001,22 @@ body.map-page-body .workspace-nav-floating > div:first-child {
     font-size: 0.64rem;
     border: 1px solid rgba(255, 255, 255, 0.28);
 }
+
+/* Search and source selection on the map */
+.feed-nav {display:flex;gap:4px;padding:4px;background:#e6edf6;border-radius:14px}
+.feed-nav a,.offer-link {font-size:13px;font-weight:650;color:#234669;text-decoration:none}
+.feed-nav a {flex:auto;text-align:center;padding:9px 5px;border-radius:11px}
+.feed-nav a[aria-current],.feed-nav a:hover {background:#164fbc;color:white}
+.offer-picker {background:white;border:1px solid #d5e0f0;border-radius:14px;padding:12px;min-width:0}
+.offer-picker summary {cursor:pointer;font-size:14px;font-weight:700;color:#193555}
+.offer-picker input {box-sizing:border-box;width:100%;margin:12px 0 6px;padding:10px;border:1px solid #c5d5e9;border-radius:9px;font:inherit;font-size:14px}
+.offer-scroll {max-height:clamp(145px,26vh,300px);overflow:auto;overscroll-behavior:contain}
+.offer-row:not([hidden]) {display:grid;gap:4px;width:100%;padding:11px 6px;background:white;border:0;border-bottom:1px solid #e6edf6;color:#172e52;text-align:left;cursor:pointer;font:inherit;font-size:13px;line-height:1.4}
+.offer-row:hover,.offer-row:focus-visible {background:#edf5ff}
+.offer-row span,.offer-guide {font-size:12px;line-height:1.5;color:#465c76;overflow-wrap:anywhere}
+.offer-guide {margin:0}
+.offer-row small {color:#11665f;font-weight:600}
+.offer-link {display:block;padding:10px;background:#e8f1ff;border-radius:10px}
+.listing-marker-anchor.is-selected {z-index:10}
+.listing-marker-anchor.is-selected .map-price-pill {background:#064ecc;outline:3px solid white;box-shadow:0 0 0 8px #2469ec40}
+.listing-marker-pin.approx {border-radius:50%;border-style:dashed;outline:2px solid #fff9}
