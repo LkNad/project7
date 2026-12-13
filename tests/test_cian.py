@@ -87,3 +87,19 @@ def test_online_request(monkeypatch):
 
     monkeypatch.setattr(cian_import.requests, "get", fake_get)
     assert parse_page(cian_import.download())[0]["area"] == 52.5
+
+
+def test_grouped_geo_and_price_info():
+    import re
+    page = re.sub(r'<a data-name="GeoLabel">.*?</a>', "", HTML)
+    page = page.replace("</article>", '<div data-name="Geo">Москва, р-н Северный, Дом 1</div></article>')
+    page = page.replace('data-mark="MainPrice"', 'data-name="PriceInfo"')
+    assert parse_page(page)[0]["district"] == "Северный"
+
+
+def test_reject_scheduled_live_requests(monkeypatch):
+    import cian_import
+    monkeypatch.setattr("sys.argv", ["cian_import.py", "--online", "--repeat-minutes", "10"])
+    with pytest.raises(SystemExit) as exc:
+        cian_import.main()
+    assert exc.value.code == 2

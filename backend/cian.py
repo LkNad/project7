@@ -34,9 +34,12 @@ def parse_card(card):
     area = re.search(r"(\d+(?:[.,]\d+)?)\s*м[²2]", title, re.I)
     rooms = re.search(r"(\d+)\s*[-– ]?\s*комн", title, re.I)
     studio = re.search(r"студи[яи]", title, re.I)
-    price_text = text(card.select_one('[data-mark="MainPrice"], [data-name="Price"]'))
+    price_text = text(card.select_one('[data-mark="MainPrice"], [data-name="Price"], [data-name="PriceInfo"]'))
     price = re.search(r"([\d\s]+)\s*(?:₽|руб)", price_text)
     geo = [text(t) for t in card.select('[data-name="GeoLabel"]')]
+    if not geo:
+        address = text(card.select_one('[data-name="Geo"], [data-name="GeoLabels"]'))
+        geo = [part.strip() for part in address.split(",") if part.strip()]
     district = next((re.sub(r"^р-н\s+", "", x, flags=re.I)
                      for x in geo if re.match(r"^р-н\s+\S", x, re.I)), "")
     if not (area and (rooms or studio) and price and district and "Москва" in geo):
@@ -66,6 +69,8 @@ def parse_page(html):
         raise ValueError("Циан запросил проверку доступа. Импорт остановлен.")
     result = {}
     for card in soup.select(CARD):
+        if len(set(re.findall(r"/sale/flat/(\d+)", str(card)))) > 1:
+            continue
         row = parse_card(card)
         if row:
             result[row["url"]] = row

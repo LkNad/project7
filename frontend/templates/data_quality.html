@@ -63,12 +63,16 @@
 
             <section class="premium-panel analytics-health-panel analytics-layer">
                 <div class="analytics-health-grid detail-health-grid">
+                    {% if not runs %}
                     <article><span>Raw CSV</span><strong>{{ quality.raw_rows }}</strong><small>строк в исходном файле</small></article>
+                    {% endif %}
                     <article><span>В базе</span><strong>{{ quality.listing_count }}</strong><small>объектов после rebuild</small></article>
                     <article><span>Nominatim</span><strong>{{ quality.nominatim_count }}</strong><small>адресный remote-geocoding</small></article>
                     <article><span>Fallback</span><strong>{{ quality.fallback_count }}</strong><small>deterministic-local точки</small></article>
                     <article><span>Source payload</span><strong>{{ quality.provided_count }}</strong><small>координаты из исходных данных</small></article>
+                    {% if not runs %}
                     <article><span>Отброшено</span><strong>{{ quality.dropped_rows }}</strong><small>строк при очистке CSV</small></article>
+                    {% endif %}
                 </div>
             </section>
 

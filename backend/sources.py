@@ -74,7 +74,8 @@ class SnapshotWriter(DataFetcher):
     """Record summary and observations in the same transaction as the listings."""
 
     def _record_price_snapshots(self, conn, listings):
-        super()._record_price_snapshots(conn, listings)
+        captured = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        super()._record_price_snapshots(conn, [dict(r, created_at=captured) for r in listings])
         conn.execute("CREATE TABLE IF NOT EXISTS market_runs "
                      "(id INTEGER PRIMARY KEY, report TEXT NOT NULL, prices TEXT NOT NULL)")
         previous = conn.execute("SELECT prices FROM market_runs ORDER BY id DESC LIMIT 1").fetchone()
@@ -84,7 +85,7 @@ class SnapshotWriter(DataFetcher):
         for row in listings:
             groups[row["district"]].append(row["price_per_m2"])
         report = dict(
-            utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            utc=captured,
             count=len(prices), new=len(prices.keys() - old.keys()),
             removed=len(old.keys() - prices.keys()),
             drops=sum(prices[k] < old[k] for k in prices.keys() & old.keys()),

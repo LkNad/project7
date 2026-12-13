@@ -1,4 +1,4 @@
-"""Refresh a dedicated CityPriceMap snapshot from Cian search results."""
+"""Refresh a dedicated CityPriceMap snapshot from Cian and local feeds."""
 import argparse
 import time
 from pathlib import Path
@@ -6,11 +6,10 @@ import sqlite3
 
 import requests
 
-from backend.cian import BASE, parse_page
+from backend.cian import BASE, CARD, parse_page
 from backend.sources import PAGE, publish, trends
 
 DB = Path(__file__).resolve().with_name("cian.db")
-
 
 
 def download():
@@ -19,6 +18,37 @@ def download():
     if response.status_code != 200 or "text/html" not in response.headers.get("Content-Type", ""):
         raise ValueError(f"Циан не вернул HTML выдачи (HTTP {response.status_code}).")
     return response.content.decode("utf-8-sig")
+
+
+def capture(page):
+    """Wait for rendered offers, then collect lazy-loaded cards in bounded steps."""
+    from playwright.sync_api import TimeoutError as BrowserTimeout
+
+    if not page.url.startswith(BASE + "/"):
+        raise ValueError("Нужна страница www.cian.ru.")
+    challenge = "js-challenge-loader, form[action*=captcha]"
+    try:
+        page.locator(CARD + ", " + challenge).first.wait_for(state="attached", timeout=10000)
+    except BrowserTimeout as exc:
+        raise ValueError("Карточки не появились за 10 секунд.") from exc
+    for _ in range(6):
+        if page.locator(challenge).count():
+            raise ValueError("Циан запросил проверку доступа. Импорт остановлен.")
+        cards = page.locator(CARD)
+        count = cards.count()
+        if not count:
+            break
+        cards.last.scroll_into_view_if_needed(timeout=3000)
+        try:
+            cards.nth(count).wait_for(state="attached", timeout=1200)
+        except BrowserTimeout:
+            break
+    if not page.url.startswith(BASE + "/"):
+        raise ValueError("Страница изменилась во время загрузки.")
+    html = page.content()
+    rows = parse_page(html)
+    print(f"Распознано: {len(rows)}. Пример: {rows[0]['title']}, {rows[0]['price']:,} ₽")
+    return html
 
 
 def browser_pages():
@@ -40,12 +70,7 @@ def browser_pages():
                     raise ValueError("Импорт отменён.")
                 if answer not in ("", "+"):
                     continue
-                if not page.url.startswith(BASE + "/"):
-                    raise ValueError("Нужна страница www.cian.ru.")
-                html = page.content()
-                rows = parse_page(html)
-                print(f"Карточек на странице: {len(rows)}")
-                pages.append(html)
+                pages.append(capture(page))
                 if not answer:
                     return pages
     except (Error, EOFError) as exc:
@@ -69,7 +94,7 @@ def inputs(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Снимок продажи квартир Москвы для CityPriceMap")
+    parser = argparse.ArgumentParser(description="Обновление CityPriceMap из CSV и Циана")
     parser.add_argument("--csv", nargs="+", type=Path, help="Одна или несколько выгрузок CSV")
     parser.add_argument("--preview", action="store_true", help="Проверка без записи")
     parser.add_argument("--repeat-minutes", type=int, help="Интервал чтения локальных файлов")
