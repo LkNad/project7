@@ -2,7 +2,7 @@
   {% if request.path == '/catalog' %}{% include "_back.html" %}{% endif %}
   <a class="brand" href="/"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#1958de"/><path d="M7 23V13l9-6 9 6v10M12 23v-7h8v7" stroke="white" fill="none" stroke-width="2.4" stroke-linejoin="round"/></svg>CityPriceMap</a>
   <div>
-  {% for path, label in [('/', 'Подбор'), ('/map', 'Карта'), ('/catalog', 'Аренда и регионы')] %}
+  {% for path, label in [('/', 'Подбор квартир'), ('/map', 'Карта'), ('/catalog', 'Аренда и регионы')] %}
     <a href="{{ path }}" {% if request.path == path or (path == '/' and request.path == '/analytics') %}aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
   </div>

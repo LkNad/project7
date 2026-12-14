@@ -128,3 +128,15 @@ def test_data_quality_page_renders_metrics(demo_db_path):
     assert "Качество данных" in html
     assert "Nominatim" in html
     assert "Fallback" in html
+
+
+def test_market_location_on_map(populated_db_path):
+    app = create_app({"TESTING": True, "DB_PATH": str(populated_db_path)})
+    client = app.test_client()
+    page = client.get("/map", query_string={"location": "КОМСОМОЛЬСКИЙ 21"})
+    html = page.get_data(as_text=True)
+    assert "Москва, Комсомольский проспект, 21" in html
+    assert "Москва, проспект Мира, 12" not in html
+    assert "Москва, проспект Мира, 12" in client.get(
+        "/map", query_string={"location": "комсомольский", "action": "reset_filters"}
+    ).get_data(as_text=True)

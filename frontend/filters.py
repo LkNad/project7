@@ -661,6 +661,16 @@ def build_page_context(form=None, db_path=None, user_weights=None):
     enriched_listings, computed_districts, recommendations = enrich_listings(all_listings, current_filters)
     districts = (load_districts_from_db(db_path=db_path) if feed == "all" else None) or computed_districts
     filtered_listings = filter_listings(enriched_listings, current_filters)
+    location_query = (form.get("location") or "").strip() if form and form.get("action") != "reset_filters" else ""
+    if location_query:
+        words = location_query.lower().replace("ё", "е").split()
+
+        def matches_location(item):
+            location = " ".join(str(item.get(key) or "") for key in ("address", "district", "metro_station"))
+            location = location.lower().replace("ё", "е")
+            return all(word in location for word in words)
+
+        filtered_listings = [item for item in filtered_listings if matches_location(item)]
     filtered_districts = [district for district in districts if district["district_score"] >= current_filters["min_district_score"]]
     mode_key = _listing_primary_score_key(current_filters)
     shortlist = sorted(
@@ -698,6 +708,7 @@ def build_page_context(form=None, db_path=None, user_weights=None):
         "current_filters": current_filters,
         "filter_options": filter_options,
         "feed": feed,
+        "location_query": location_query,
         "listings": filtered_listings,
         "districts": filtered_districts,
         "summary": build_summary(filtered_listings),

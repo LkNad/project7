@@ -1,4 +1,4 @@
-body.analytics-page-body,body.catalog {margin:0;background:#f2f6fb;color:#142944;font:15px/1.5 Inter,"Segoe UI",sans-serif}
+body.analytics-page-body,body.catalog {margin:0;background:#f5f6f8;color:#142944;font:15px/1.5 Inter,"Segoe UI",sans-serif}
 .analytics-page-body .page-shell,.analytics-page-body .analytics-page-container {background:transparent;box-shadow:none;padding:0;border:0;margin:auto;max-width:none}
 .analytics-page-body .analytics-page-container,.catalog main {width:min(1200px,94%);margin:auto;padding-bottom:80px}
 .city-nav,.city-nav div,.city-nav a,.catalog-tools,.offer-line {display:flex;align-items:center;gap:8px}
@@ -8,13 +8,9 @@ body.analytics-page-body,body.catalog {margin:0;background:#f2f6fb;color:#142944
 .city-nav div a {color:#435978;padding:9px 16px;font-size:14px;border-radius:12px}
 .city-nav div a:hover,.city-nav a[aria-current] {background:#dce8ff;color:#1547bd}
 .city-nav .brand {color:#132950;font-size:21px;font-weight:800;letter-spacing:-.7px}
-.city-hero {background:url(city.svg) no-repeat right bottom / auto 100%,linear-gradient(110deg,#10264f,#194eb4);color:white;padding:28px 4%;border-radius:24px;box-shadow:0 10px 24px #12367012}
-.city-hero h1 {font-size:clamp(28px,3vw,40px);line-height:1.2;color:white;margin:8px 0;letter-spacing:-1px}
-.city-hero small {font-size:11px;color:#8ef3dc;font-weight:700;letter-spacing:1.7px}
-.city-hero p {color:#dce9ff;max-width:51%;margin:0;line-height:1.55;font-size:15px}
 .analytics-page-body .analytics-page-container {display:flex;flex-direction:column;gap:16px}
 .analytics-page-body .city-nav {padding-bottom:0}
-.analytics-page-body .premium-panel,.search-panel,.offers article {box-shadow:0 5px 16px #16396506;border:1px solid #dfe7f3;background:white;border-radius:18px}
+.analytics-page-body .premium-panel,.search-panel,.offers article {box-shadow:0 5px 16px #16396506;border:1px solid #dfe7f3;background:white;border-radius:12px}
 .analytics-page-body .analytics-header {position:static;margin:0;padding:20px}
 .analytics-page-body .control-label,.analytics-page-body .scenario-option {font-size:13px}
 .analytics-page-body .control-label {background:none;padding:0;color:#435978}
@@ -49,15 +45,11 @@ body.analytics-page-body,body.catalog {margin:0;background:#f2f6fb;color:#142944
 @media(max-width:1000px){
 .search-panel {grid-template-columns:repeat(3,minmax(0,1fr))}
 .offers {grid-template-columns:repeat(2,minmax(0,1fr))}
-.city-hero {background-size:50% auto,cover}
 }
 @media(max-width:680px){
 .city-nav {justify-content:center;gap:13px}
 .city-nav div {justify-content:center;gap:0}
 .city-nav div a {font-size:13px;padding:8px 10px}
-.city-hero {padding:20px 20px 76px;background-size:225px auto,cover;border-radius:18px}
-.city-hero p {max-width:none;font-size:14px}
-.city-hero h1 {font-size:27px}
 .search-panel {grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:10px}
 .search-panel label:first-child,.search-panel label:nth-child(4) {grid-column:span 2}
 .offers {grid-template-columns:1fr}
@@ -75,43 +67,14 @@ body.analytics-page-body,body.catalog {margin:0;background:#f2f6fb;color:#142944
 .analytics-page-body {overflow-x:clip}
 }
 
-.city-house {
-    position:relative;
-    width:42px;
-    height:42px;
-    background:center / contain no-repeat url(block.svg);
-    cursor:pointer;
-    filter:drop-shadow(0 2px 2px #12335645);
-    transition:transform .15s ease;
-}
-.city-house.villa {width:34px;height:34px;background-image:url(villa.svg)}
-.house-count,.house-approx {
-    position:absolute;
-    top:-4px;
-    right:-7px;
-    min-width:22px;
-    height:22px;
-    padding:0 4px;
-    border-radius:12px;
-    background:#102f56;
-    color:white;
-    font:700 12px/18px Inter,"Segoe UI",sans-serif;
-    text-align:center;
-    border:2px solid white;
-    box-sizing:border-box;
-}
-.house-approx {background:#fff;color:#8c360c;height:17px;min-width:17px;font-size:15px;line-height:12px;right:-4px;top:-2px;padding:0}
 .maplibre-html-marker:is(:hover,:focus-visible) {z-index:10}
-.maplibre-html-marker:is(:hover,:focus-visible) .city-house {transform:translateY(-3px) scale(1.16)}
+.maplibre-html-marker:is(:hover,:focus-visible) .city-house {transform:translateY(-3px) scale(1.05)}
 .house-key,.house-key span {display:flex;align-items:center;gap:5px}
 .house-key {gap:12px;color:#354f71;font-size:12px;font-weight:600;flex-wrap:wrap}
-.house-key img {width:25px;height:25px}
 .house-key button {margin-left:auto;background:#e6eeff;color:#1547ad;border:0;border-radius:9px;padding:9px;font:inherit;cursor:pointer}
 .house-key button:hover {background:#d6e5ff}
 .map-page-body .workspace-nav-links .city-back {font-size:13px;flex-shrink:0}
 @media(max-width:760px) {
-    .city-house {width:35px;height:35px}
-    .city-house.villa {width:29px;height:29px}
     .map-page-body .workspace-nav-links .city-back {padding:0 6px;font-size:12px;gap:2px}
     .catalog .city-nav .brand {margin-left:auto}
     .catalog .city-nav div {width:100%}
@@ -136,4 +99,100 @@ body.analytics-page-body,body.catalog {margin:0;background:#f2f6fb;color:#142944
     body.map-page-body .map-sheet-panel {width:calc(100vw - 20px)}
     .map-page-body .map-view-switcher,.map-page-body .map-layer-toggles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
     .map-page-body .map-view-option,.map-page-body .map-layer-toggle {font-size:11px;padding:8px 2px}
+}
+/* Search and results */
+.city-nav {border-bottom:1px solid #dfe3eb}
+.analytics-page-body .city-nav {padding-bottom:16px}
+.city-nav div a {border-radius:7px}
+.city-hero,.market-tools,.market-bottom,.market-actions {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.city-hero,.market-bottom {justify-content:space-between}
+.city-hero {margin:10px 0 2px}
+.catalog .city-hero {margin-top:24px}
+.city-hero h1 {font:700 clamp(24px,3vw,32px)/1.2 Inter,"Segoe UI",sans-serif;letter-spacing:-.8px;color:#172131;margin:0}
+.city-hero .open-map {display:inline-flex;align-items:center;gap:9px;color:#1553cc;text-decoration:none;background:#fff;border:1px solid #b6cdf9;border-radius:8px;padding:10px 16px;font-weight:600}
+.open-map:before,.market-actions a:first-child:before {content:"";width:16px;height:16px;background:currentColor;mask:url(pin.svg) center/contain no-repeat;display:inline-block;vertical-align:-3px}
+.analytics-page-body .analytics-header {border-radius:12px;box-shadow:none;padding:18px 22px}
+.analytics-header .analytics-filter-row input,.analytics-header .analytics-filter-row select,.analytics-header .analytics-filter-row button,.analytics-header .scenario-option,.map-page-body .nav-link,.market-tools .btn-link-map {border-radius:8px;box-shadow:none}
+.analytics-header .analytics-actions-bar button.btn-apply,.search-panel button,#more {background:#155be6}
+.analytics-header .analytics-actions-bar button.btn-reset {background:#ebf1fa;color:#224070}
+.analytics-page-body .city-survey {font-size:14px;padding:0 2px;border:none;box-shadow:none;background:none}
+.market-tools {margin:8px 0 15px}
+.market-tools h2 {font-size:22px;margin:0 auto 0 0}
+.market-tools h2 span {font-weight:500;color:#687489}
+.market-tools input,.market-tools select {background:white;color:#1c3049;border:1px solid #d5deeb;border-radius:8px;padding:0 13px;height:42px;width:auto;font:14px Inter,"Segoe UI",sans-serif}
+.market-tools input {width:min(310px,100%)}
+.market-result {display:grid;grid-template-columns:1fr 24% auto;gap:15px 20px;padding:22px 24px;margin:0 0 12px;border:1px solid #e0e5ec;background:white;border-radius:12px;align-items:start}
+.market-result[hidden],#market-more[hidden] {display:none}
+.market-result:hover {border-color:#b7c8e3;box-shadow:0 3px 12px #20345509}
+.market-result:has(.property-photo) {grid-template-columns:145px 1fr 22% auto}
+.property-photo {width:100%;height:100px;border-radius:8px;object-fit:cover}
+.market-result a {text-decoration:none;color:#1557cf}
+.market-result a:hover {text-decoration:underline}
+.property-title {font-weight:650;font-size:19px}
+.market-address p {margin:5px 0;font-size:15px;color:#263952}
+.location-line,.market-price span {font-size:14px;color:#546781}
+.metro {color:#b33645;font-weight:800;margin-right:3px}
+.market-price {display:grid;gap:3px}
+.market-price strong {color:#142239;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.market-actions {font-size:14px;font-weight:600}
+.market-actions a:first-child:before {margin-right:4px}
+.market-bottom {border-top:1px solid #edf0f5;padding-top:12px;grid-column:1/-1}
+.market-bottom details[open] {width:100%}
+.market-bottom summary {color:#516579;font-size:13px;font-weight:500;cursor:pointer}
+.market-result .listing-actions-primary {display:flex;gap:8px;flex-wrap:wrap;margin:0}
+.market-result .listing-action-btn,#market-more {border:0;border-radius:8px;padding:9px 14px;font:600 13px Inter,"Segoe UI",sans-serif;cursor:pointer;color:#1753be;background:#edf3ff;box-shadow:none}
+.market-result .listing-action-btn:is(.active,:hover),#market-more:hover {background:#1753be;color:white}
+#market-more {display:block;margin:auto;font-size:15px;padding:12px 30px}
+#market-empty {padding:24px;text-align:center}
+.catalog .offers article {border-radius:12px}
+.catalog .unit {border-radius:5px;background:#edf3ff;color:#1852ac}
+.catalog .offers strong {font-size:22px}
+@media(max-width:850px) {
+  .market-tools h2 {width:100%}
+  .market-tools {gap:8px}
+  .market-result,.market-result:has(.property-photo) {grid-template-columns:1fr 1fr;gap:12px;padding:16px}
+  .property-photo,.market-address,.market-price,.market-actions {grid-column:1/-1}
+  .market-price {grid-row:1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .market-bottom .listing-actions-primary {gap:4px}
+  .market-result .listing-action-btn {font-size:12px;padding:8px}
+}
+@media(max-width:680px) {
+  .market-tools input {width:100%}
+  .market-tools select {flex:1;min-width:0}
+  .city-hero {gap:12px}
+  .city-hero .open-map {padding:7px 10px;font-size:14px}
+  .city-nav div a {padding:8px;font-size:12px}
+}
+/* Real-estate map symbols */
+.city-house,.key-home,.key-group {display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.city-house {background:#fff;color:#123365;border-radius:7px;border:1px solid #7092c4;box-shadow:0 2px 4px #12335630;white-space:nowrap;line-height:1;font-size:12px;font-weight:700;min-height:27px;padding:5px 7px;cursor:pointer}
+.city-house:before,.key-home:before,.key-group:before {content:"";display:block;width:15px;height:15px;background:currentColor;mask:url(villa.svg) center/contain no-repeat}
+.apartment-block:before,.key-group:before {mask-image:url(block.svg)}
+.apartment-block {background:#1554bd;border:1.5px solid white;color:white;min-width:42px;min-height:30px;font-size:13px}
+.city-house:hover {background:#102e59;color:white}
+.map-page-body .workspace-nav-floating,.map-page-body .map-summary-chip {border-radius:12px;box-shadow:0 2px 12px #14345915;background:white}
+.map-page-body .map-sheet-panel {background:#fff}
+.map-page-body .map-sidebar-head h3 {font-size:20px;letter-spacing:-.4px}
+.map-page-body .offer-scroll {max-height:215px}
+.map-page-body .offer-row {padding:10px;border-radius:5px;border:0;border-bottom:1px solid #e7ecf2;background:#fff}
+.map-page-body .offer-row:hover {background:#f3f7ff}
+.map-page-body .offer-row strong {color:#14459b;font-size:13px}
+.map-page-body .offer-row span {font-size:12px}
+@media(max-width:760px) {
+ .city-house {font-size:11px;padding:4px 5px}
+ .map-page-body .offer-scroll {max-height:160px}
+ .map-page-body .map-sidebar-head h3 {font-size:17px}
+}
+
+.location-filter {font-size:13px;color:#1754b4;overflow-wrap:anywhere}
+.city-house sup {font-size:13px;color:#647593}
+@media(max-width:680px) {
+    .analytics-header .analytics-filter-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .analytics-header .analytics-budget-field,.analytics-header .analytics-actions-bar {grid-column:1/-1}
+    .analytics-header .analytics-filter-row .double-field,.analytics-header .analytics-actions-bar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .analytics-header .analytics-filter-row :is(input,select) {min-width:0;width:100%;font-size:13px;padding:8px}
+    .analytics-header .analytics-filter-row label {min-width:0}
+    .analytics-page-body .analytics-scenario-switcher {display:flex;flex-flow:row nowrap;overflow:auto;max-width:100%;padding-bottom:4px}
+    .analytics-header .analytics-scenario-switcher button {width:auto;flex:none;padding:7px 10px}
+    .analytics-header :is(.analytics-scenario-bar,.analytics-toolbar-form) {min-width:0;max-width:100%}
 }

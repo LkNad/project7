@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="/static/css/back.css">
-    <title>Карта выбора недвижимости</title>
+    <title>{{ 'Карта квартир' if page_kind == 'map' else 'Квартиры в Москве' }} · CityPriceMap</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -55,18 +55,21 @@
                             <section class="map-sidebar-section map-sidebar-overview">
                                 <div class="map-panel-head map-sidebar-head">
                                     <div>
-                                        <span class="section-kicker">CityPriceMap</span>
                                         <h3>Квартиры Москвы</h3>
                                     </div>
                                     <span class="compact-map-meta compact-map-meta-strong">{{ map_context.listings|length }} на карте</span>
                                 </div>
                                 <input type="hidden" name="feed" value="{{ feed }}">
+                                {% if location_query %}
+                                <input type="hidden" name="location" value="{{ location_query }}">
+                                <a class="location-filter" href="{{ url_for('workspace.map_page', price_min=current_filters.price_range[0], price_max=current_filters.price_range[1], district=current_filters.district or '', rooms=current_filters.rooms, map_mode=current_filters.map_mode, feed=feed) }}">Снять фильтр «{{ location_query }}» ×</a>
+                                {% endif %}
                                 <nav class="feed-nav" aria-label="Источник объявлений">
                                     {% for key, label in [('all','Все'), ('cian','Из Циана'), ('latest','Последний сбор')] %}
                                     <a href="{{ url_for('workspace.map_page', feed=key) }}" {% if feed == key %}aria-current="page"{% endif %}>{{ label }}</a>
                                     {% endfor %}
                                 </nav>
-                                <details class="offer-picker" {% if feed != 'all' %}open{% endif %}>
+                                <details class="offer-picker" open>
                                     <summary>Объявления на карте · {{ map_context.listings|length }}</summary>
                                     <input type="search" id="offer-search" placeholder="Адрес, район или метро" aria-label="Поиск по списку">
                                     <div class="offer-scroll" id="offer-scroll">
@@ -83,11 +86,11 @@
                                     <p id="no-matches" hidden>Совпадений нет</p>
                                 </details>
                                 <div class="house-key">
-                                    <span><img src="/static/css/villa.svg" alt="">Квартира</span>
-                                    <span><img src="/static/css/block.svg" alt="">Группа</span>
+                                    <span class="key-home">Цена квартиры</span>
+                                    <span class="key-group">Группа</span>
                                     <button type="button" id="fit-city">Показать все</button>
                                 </div>
-                                <p class="offer-guide">Нажмите на дом с числом, чтобы приблизить группу. Знак ≈ отмечает примерное расположение.</p>
+                                <p class="offer-guide">Нажмите на число для приближения. ≈ — примерное расположение.</p>
                                 {% if results_count > map_context.listings|length %}<p class="offer-guide">Без координат · {{ results_count - map_context.listings|length }}</p>{% endif %}
                                 <div class="map-view-switcher" role="tablist" aria-label="Режим отображения карты">
                                     <button type="button" class="map-view-option active" data-view-mode="hybrid">Смешанный</button>
@@ -153,16 +156,16 @@
 
                                     <div class="control-actions">
                                         <button type="submit" name="action" value="apply_filters" class="btn-apply">Применить</button>
-                                        <button type="submit" name="action" value="reset_filters" class="btn-reset">Сброс</button>
+                                        <button type="submit" name="action" value="reset_filters" class="btn-reset">Сбросить</button>
                                         <span class="compact-map-meta">{{ map_context.selected_district.district if map_context.selected_district else 'Без лидера' }}</span>
                                     </div>
                             </div>
 
                             <details class="advanced-filters overlay-advanced-filters compact-advanced-panel">
-                                <summary>Тонкая настройка выборки</summary>
+                                <summary>Все фильтры</summary>
                                 <div class="advanced-grid">
                                     <div class="filter-group">
-                                        <label>Фокус shortlist</label>
+                                        <label>Приоритет подборки</label>
                                         <select name="shortlist_focus">
                                             {% for option in filter_options.shortlist_focus %}
                                             <option value="{{ option.value }}" {% if current_filters.shortlist_focus == option.value %}selected{% endif %}>{{ option.label }}</option>
@@ -261,13 +264,11 @@
             {% else %}
             {% include "_navigation.html" %}
             <header class="city-hero">
-                <small>МОСКВА · ПРОДАЖА</small>
-                <h1>{{ 'Подбор квартиры' if current_filters.map_mode == 'overall' else map_context.scenario.workspace_title }}</h1>
-                <p>{{ map_context.scenario.description }}</p>
+                <h1>{{ 'Купить квартиру в Москве' if current_filters.map_mode == 'overall' else map_context.scenario.workspace_title }}</h1>
+                <a class="open-map" href="{{ url_for('workspace.map_page', price_min=current_filters.price_range[0], price_max=current_filters.price_range[1], district=current_filters.district or '', rooms=current_filters.rooms, map_mode=current_filters.map_mode, feed=feed) }}">Показать на карте</a>
             </header>
             <section class="analytics-header premium-panel">
-                <form method="POST" class="analytics-toolbar-form premium-control-strip">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <form method="GET" id="market-filters" class="analytics-toolbar-form premium-control-strip">
                     <div class="analytics-scenario-bar">
                         <span class="control-label control-label-inline">Сценарий</span>
                         <div class="scenario-switcher compact-switcher analytics-scenario-switcher">
@@ -305,8 +306,8 @@
                             </select>
                         </label>
                         <div class="control-actions analytics-actions-bar">
-                            <button type="submit" name="action" value="apply_filters" class="btn-apply">Обновить</button>
-                            <button type="submit" name="action" value="reset_filters" class="btn-reset">Сброс</button>
+                            <button type="submit" name="map_mode" value="{{ current_filters.map_mode }}" class="btn-apply">Найти</button>
+                            <button type="submit" name="action" value="reset_filters" class="btn-reset">Сбросить</button>
                         </div>
                     </div>
                 </form>
@@ -332,6 +333,106 @@
             {% endif %}
 
             {% if page_kind != 'map' %}
+            <section class="market-results" aria-label="Подборка объектов">
+                <div class="market-tools">
+                    <h2 aria-live="polite">Объявления <span id="market-total">{{ results_count }}</span></h2>
+                    <input type="search" placeholder="Улица, район или метро" id="market-search" form="market-filters" name="q" value="{{ '' if request.args.get('action') == 'reset_filters' else request.args.get('q', '') }}" aria-label="Поиск по найденным квартирам">
+                    <select id="market-order" aria-label="Сортировка квартир">
+                        <option value="rating">По рейтингу</option>
+                        <option value="asc">Сначала дешевле</option>
+                        <option value="desc">Сначала дороже</option>
+                        <option value="area">Сначала просторнее</option>
+                        <option value="meter">По цене за м²</option>
+                    </select>
+                    <button type="button" class="btn-link-map compare-jump-btn" id="compare-jump-btn">К сравнению</button>
+                </div>
+                <div id="market-list">
+                {% for listing in listing_cards['items'] %}
+                    <article class="market-result" data-price="{{ listing.price }}" data-area="{{ listing.area }}"
+                             data-meter="{{ listing.price_per_m2 }}" data-rating="{{ loop.revindex }}"
+                             data-location="{{ listing.address }} {{ listing.district }} {{ listing.metro_station or '' }}">
+                        {% if listing.image_url %}
+                        <img loading="lazy" src="{{ listing.image_url }}" alt="" class="property-photo">
+                        {% endif %}
+                        <div class="market-address">
+                            <a class="property-title" href="/listing/{{ listing.id }}">{{ listing.rooms ~ '-комн. квартира' if listing.rooms else 'Студия' }}, {{ '%g'|format(listing.area) }} м²{% if listing.floor %}, {{ listing.floor }}{% if listing.total_floors %}/{{ listing.total_floors }}{% endif %} этаж{% endif %}</a>
+                            <p>{{ listing.address }}</p>
+                            <div class="location-line">{% if listing.metro_station %}<span class="metro">М</span> {{ listing.metro_station }}{% if listing.metro_time_min %} · {{ listing.metro_time_min }} мин{% endif %}{% else %}{{ listing.district }}{% endif %}</div>
+                        </div>
+                        <div class="market-price">
+                            <strong>{{ "{:,.0f}".format(listing.price).replace(",", " ") }} ₽</strong>
+                            <span>{{ "{:,.0f}".format(listing.price_per_m2).replace(",", " ") }} ₽/м²</span>
+                        </div>
+                        <div class="market-actions">
+                            <a href="/map?focus_listing={{ listing.id }}">На карте</a>
+                            {% if listing.url %}<a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">Источник ↗</a>{% endif %}
+                        </div>
+                        <div class="market-bottom">
+                            <details>
+                                <summary>Рейтинг {{ "%.1f"|format(listing.scores.object_score) }} · Как рассчитан</summary>
+                            <div class="listing-verdict-row compact-verdict">
+                                {% if listing.marker_note %}<span class="verdict-pill">{{ listing.marker_note }}</span>{% endif %}
+                                <span class="listing-rank-chip">#{{ loop.index }}</span>
+                            </div>
+                            <div class="listing-trust-row compact-trust-row">
+                                <span class="listing-trust-pill">Источник: {{ listing.source_label }}</span>
+                                <span class="listing-trust-pill trust-{{ listing.trust_band }}">{{ listing.source_trust_note }}</span>
+                                <span class="listing-trust-pill trust-{{ listing.geo_precision_tone|default('mid') }}" title="{{ listing.geo_precision_note }}">{{ listing.geo_precision_label }}</span>
+                                <span class="listing-trust-pill freshness-{{ listing.freshness_bucket|default('unknown')|replace('_', '-') }}">{{ listing.freshness_label }}</span>
+                            </div>
+                            <p class="listing-summary-line">{{ listing.explain_summary }}</p>
+                            <div class="listing-stats compact-stats">
+                                <span>{{ listing.rooms }} комн.</span>
+                                <span>{{ listing.area }} м²</span>
+                                <span>{% if listing.metro_station %}{{ listing.metro_station }}{% else %}Метро не указано{% endif %}</span>
+                            </div>
+                            <div class="score-strip compact-score-strip">
+                                <span class="metric-value">Цена/качество {{ "%.0f"|format(listing.scores.value_score) }}</span>
+                                <span class="metric-transport">Транспорт {{ "%.0f"|format(listing.scores.transport_score) }}</span>
+                                <span class="metric-infra">Инфраструктура {{ "%.0f"|format(listing.scores.infra_score) }}</span>
+                                <span class="metric-fit">Соответствие {{ "%.0f"|format(listing.scores.fit_score) }}</span>
+                            </div>
+                            <p class="listing-score-caption">Вклад факторов в итоговую оценку</p>
+                            <div class="score-explainer-row compact-explainer">
+                                {% for part in listing.score_explainer %}
+                                <span class="metric-{{ part.key|replace('_', '-') }}">{{ part.label }} {{ part.share }}%</span>
+                                {% endfor %}
+                            </div>
+                            <div class="stacked-explainer-bar compact-bar" aria-label="Визуальный вклад метрик в score">
+                                {% for part in listing.score_explainer %}
+                                <span class="stacked-segment metric-{{ part.key|replace('_', '-') }}" style="width: {{ part.share }}%" title="{{ part.label }} — {{ part.share }}%"></span>
+                                {% endfor %}
+                            </div>
+                            <details class="explain-box premium-explain-box">
+                                <summary>Подробнее</summary>
+                                <div class="explain-box-inner">
+                                    {% if listing.marker_badge or listing.price_compact %}<div class="why-recommended-badge">{{ listing.marker_badge }}{% if listing.marker_badge and listing.price_compact %} · {% endif %}{{ listing.price_compact }}</div>{% endif %}
+                                    {% if listing.recommendation_reasons %}
+                                    <ul class="reason-list clean-list">
+                                        {% for reason in listing.recommendation_reasons[:3] %}
+                                        <li>{{ reason }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                    {% else %}
+                                    <p class="explain-fallback">Подходит по текущему сценарию и базовым фильтрам выборки.</p>
+                                    {% endif %}
+                                    <p class="listing-caveat"><strong>Что проверить:</strong> {{ listing.caveat }}</p>
+                                </div>
+                            </details>
+                            </details>
+                                <div class="listing-actions listing-actions-primary">
+                                    <button type="button" class="listing-action-btn" data-favorite-toggle="{{ listing.id }}">В избранное</button>
+                                    <button type="button" class="listing-action-btn" data-shortlist-toggle="{{ listing.id }}">В подборку</button>
+                                    <button type="button" class="listing-action-btn" data-compare-toggle="{{ listing.id }}">Сравнить</button>
+                                </div>
+                        </div>
+                    </article>
+                {% endfor %}
+                </div>
+                <p id="market-empty" hidden>Объявлений не найдено. Измените адрес или сбросьте фильтры.</p>
+                <button type="button" id="market-more" hidden>Показать ещё</button>
+            </section>
+            <script src="/static/market.js" defer></script>
             <section class="premium-panel shortlist-panel analytics-layer">
                 <div class="section-head compact-head shortlist-head">
                     <div>
@@ -340,7 +441,7 @@
                     </div>
                     <div class="analytics-hero-actions">
                         <a class="btn-link-map" href="/map?feed=latest">Последний сбор</a>
-                        <button type="button" class="btn-link-map compare-jump-btn" id="compare-jump-btn">К сравнению</button>
+
                     </div>
                 </div>
                 <div class="shortlist-grid">
@@ -453,7 +554,7 @@
                                 <option value="pie" {% if current_filters.chart_type == 'pie' %}selected{% endif %}>Круг</option>
                             </select>
                         </label>
-                        <button type="submit" name="action" value="apply_filters" class="btn-apply chart-refresh-btn">Обновить</button>
+                        <button type="submit" name="action" value="apply_filters" class="btn-apply chart-refresh-btn">Найти</button>
                     </form>
                 </div>
 
@@ -656,129 +757,7 @@
                 </div>
             </div>
 
-            <section class="premium-panel listings-section results-layer">
-                <div class="section-head compact-head">
-                    <div>
-                        <span class="section-kicker">Объекты</span>
-                        <h3>Подборка объектов</h3>
-                        <p class="section-note">Карточки собраны вокруг цены, рейтинга, визуального блока и короткого объяснения, почему объект попал в подборку.</p>
-                    </div>
-                </div>
-                {% if listing_cards['items'] %}
-                <div class="listings-grid premium-listings-grid">
-                    {% for listing in listing_cards['items'] %}
-                    <article class="listing-card premium-listing-card">
-                        <div class="listing-media {% if not listing.image_url %}fallback-media{% endif %}">
-                            {% if listing.image_url %}
-                            <img class="listing-image" src="{{ listing.image_url }}" alt="{{ listing.title or listing.address }}" loading="lazy">
-                            {% endif %}
-                            <div class="listing-media-shade" aria-hidden="true"></div>
-                            <div class="listing-media-top">
-                                <span class="listing-badge">{{ listing.district }}</span>
-                                <span class="score-chip">{{ "%.1f"|format(listing.scores.object_score) }}</span>
-                            </div>
-                            {% if not listing.image_url %}
-                            <div class="media-placeholder">Фото пока недоступно · {{ listing.building_type or 'жилой формат' }}</div>
-                            {% endif %}
-                            <div class="listing-media-bottom">
-                                <div>
-                                    <span class="media-label">Цена</span>
-                                    <strong>{{ "{:,.0f}".format(listing.price).replace(",", " ") }} ₽</strong>
-                                </div>
-                                <div>
-                                    <span class="media-label">Позиция</span>
-                                    <strong>{{ listing.marker_badge }}</strong>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="listing-content">
-                            <div class="listing-card-head">
-                                <div>
-                                    <h4>{{ listing.title or listing.address }}</h4>
-                                    <p>{{ listing.address }}</p>
-                                </div>
-                            </div>
-                            <div class="listing-price-row compact-price">
-                                <div class="listing-price">{{ "{:,.0f}".format(listing.price).replace(",", " ") }} ₽</div>
-                                <div class="price-callout">{{ "{:,.0f}".format(listing.price_per_m2).replace(",", " ") }} ₽/м²</div>
-                            </div>
-                            <div class="listing-verdict-row compact-verdict">
-                                {% if listing.marker_note %}<span class="verdict-pill">{{ listing.marker_note }}</span>{% endif %}
-                                <span class="listing-rank-chip">#{{ loop.index }}</span>
-                            </div>
-                            <div class="listing-trust-row compact-trust-row">
-                                <span class="listing-trust-pill">Источник: {{ listing.source_label }}</span>
-                                <span class="listing-trust-pill trust-{{ listing.trust_band }}">{{ listing.source_trust_note }}</span>
-                                <span class="listing-trust-pill trust-{{ listing.geo_precision_tone|default('mid') }}" title="{{ listing.geo_precision_note }}">{{ listing.geo_precision_label }}</span>
-                                <span class="listing-trust-pill freshness-{{ listing.freshness_bucket|default('unknown')|replace('_', '-') }}">{{ listing.freshness_label }}</span>
-                            </div>
-                            <p class="listing-summary-line">{{ listing.explain_summary }}</p>
-                            <div class="listing-stats compact-stats">
-                                <span>{{ listing.rooms }} комн.</span>
-                                <span>{{ listing.area }} м²</span>
-                                <span>{% if listing.metro_station %}{{ listing.metro_station }}{% else %}Метро не указано{% endif %}</span>
-                            </div>
-                            <div class="score-strip compact-score-strip">
-                                <span class="metric-value">Цена/качество {{ "%.0f"|format(listing.scores.value_score) }}</span>
-                                <span class="metric-transport">Транспорт {{ "%.0f"|format(listing.scores.transport_score) }}</span>
-                                <span class="metric-infra">Инфраструктура {{ "%.0f"|format(listing.scores.infra_score) }}</span>
-                                <span class="metric-fit">Fit {{ "%.0f"|format(listing.scores.fit_score) }}</span>
-                            </div>
-                            <p class="listing-score-caption">Цвета ниже фиксированы: каждая метрика всегда помечается своим цветом.</p>
-                            <div class="score-explainer-row compact-explainer">
-                                {% for part in listing.score_explainer %}
-                                <span class="metric-{{ part.key|replace('_', '-') }}">{{ part.label }} {{ part.share }}%</span>
-                                {% endfor %}
-                            </div>
-                            <div class="stacked-explainer-bar compact-bar" aria-label="Визуальный вклад метрик в score">
-                                {% for part in listing.score_explainer %}
-                                <span class="stacked-segment metric-{{ part.key|replace('_', '-') }}" style="width: {{ part.share }}%" title="{{ part.label }} — {{ part.share }}%"></span>
-                                {% endfor %}
-                            </div>
-                            <details class="explain-box premium-explain-box">
-                                <summary>Подробнее</summary>
-                                <div class="explain-box-inner">
-                                    {% if listing.marker_badge or listing.price_compact %}<div class="why-recommended-badge">{{ listing.marker_badge }}{% if listing.marker_badge and listing.price_compact %} · {% endif %}{{ listing.price_compact }}</div>{% endif %}
-                                    {% if listing.recommendation_reasons %}
-                                    <ul class="reason-list clean-list">
-                                        {% for reason in listing.recommendation_reasons[:3] %}
-                                        <li>{{ reason }}</li>
-                                        {% endfor %}
-                                    </ul>
-                                    {% else %}
-                                    <p class="explain-fallback">Подходит по текущему сценарию и базовым фильтрам выборки.</p>
-                                    {% endif %}
-                                    <p class="listing-caveat"><strong>Что проверить:</strong> {{ listing.caveat }}</p>
-                                </div>
-                            </details>
-                            <div class="listing-footer">
-                                <div class="listing-footer-top">
-                                    <span>Общий рейтинг {{ "%.1f"|format(listing.scores.object_score) }}</span>
-                                    <span class="listing-footer-note">#{{ loop.index }} в выдаче</span>
-                                </div>
-                                <div class="listing-actions listing-actions-primary">
-                                    <button type="button" class="listing-action-btn" data-favorite-toggle="{{ listing.id }}">В избранное</button>
-                                    <button type="button" class="listing-action-btn" data-shortlist-toggle="{{ listing.id }}">В shortlist</button>
-                                    <button type="button" class="listing-action-btn" data-compare-toggle="{{ listing.id }}">Сравнить</button>
-                                </div>
-                                <details class="listing-more-actions">
-                                    <summary>Еще действия</summary>
-                                    <div class="listing-actions listing-actions-secondary">
-                                        <a href="{{ url_for('workspace.methodology_page') }}">Как считаются оценки</a>
-                                        {% if listing.id %}<a href="{{ url_for('workspace.listing_detail', listing_id=listing.id) }}">Карточка объекта</a>{% endif %}
-                                        {% if listing.id %}<a href="{{ url_for('workspace.map_page', focus_listing=listing.id) }}">На карте</a>{% endif %}
-                                        {% if listing.url %}<a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">Открыть объявление</a>{% endif %}
-                                    </div>
-                                </details>
-                            </div>
-                        </div>
-                    </article>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <p class="empty-state">{{ listing_cards['empty_message'] }}</p>
-                {% endif %}
-            </section>
+
             {% endif %}
         </div>
     </div>
@@ -1173,7 +1152,7 @@
             function formatShortMoney(value) {
                 const number = Number(value || 0);
                 if (number >= 1000000) {
-                    return (number / 1000000).toFixed(1).replace('.0', '') + ' млн ₽';
+                    return (number / 1000000).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' млн ₽';
                 }
                 return formatMoney(number);
             }
@@ -1408,14 +1387,18 @@
                     return dataset.map((item) => ({ type: 'single', lat: item.lat, lon: item.lon, items: [item], score: item.scenario_score }));
                 }
                 // Form groups in screen pixels so the icons have room at every latitude.
-                const spacing = window.innerWidth <= 760 ? 42 : 51;
+                const spacing = window.innerWidth <= 760 ? 56 : 68;
                 const groups = [];
                 for (const item of dataset) {
                     const point = map.project([item.lon, item.lat]);
                     const group = { x: point.x, y: point.y, items: [item] };
                     // Recheck the new center after every merge to avoid overlapping houses.
                     while (true) {
-                        const index = groups.findIndex(g => Math.hypot(g.x - group.x, g.y - group.y) < spacing);
+                        const index = groups.findIndex(g => {
+                            const singles = Number(g.items.length === 1) + Number(group.items.length === 1);
+                            return Math.abs(g.x - group.x) < spacing + 15 * singles
+                                && Math.abs(g.y - group.y) < 38;
+                        });
                         if (index < 0) break;
                         const nearby = groups.splice(index, 1)[0];
                         const weight = nearby.items.length / (group.items.length + nearby.items.length);
@@ -1742,8 +1725,8 @@
                             </div>`;
                         addHtmlMarker(cluster.lon, cluster.lat, html, 'maplibre-html-marker cluster-marker-anchor', `
                             <div class="map-popup cluster-popup">
-                                <strong>${cluster.items.length} объектов в зоне</strong>
-                                <p>Средняя цена ${formatMoney(cluster.avgPrice)} · диапазон ${priceRange}. Лучший сигнал: ${cluster.topItem ? escapeHtml(cluster.topItem.title) : '—'}.</p>
+                                <strong>Объявлений в группе · ${cluster.items.length}</strong>
+                                <p>Средняя цена ${formatMoney(cluster.avgPrice)} · диапазон ${priceRange}. По рейтингу лидирует ${cluster.topItem ? escapeHtml(cluster.topItem.title) : '—'}.</p>
                                 <div class="popup-metrics"><span>Сценарий ${Number(cluster.score).toFixed(1)}</span><span>Быстрое метро: ${metroFast}</span><span>Средний срез</span></div>
                             </div>`, function () {
                             setDetailPanel(clusterDetailPayload(cluster, priceRange, metroFast));
@@ -1756,7 +1739,7 @@
                     const compact = zoom < detailZoom && !active;
                     const showPrice = active || zoom >= Number(mapData.clustering.price_marker_zoom || 14);
                     const html = compact || !showPrice
-                        ? `<div class="city-house villa" aria-label="Квартира · ${escapeHtml(listing.price_compact)} · ${escapeHtml(listing.address)}">${listing.approximate ? '<span class="house-approx">≈</span>' : ''}</div>`
+                        ? `<div class="city-house villa" aria-label="Квартира · ${listing.approximate ? 'примерное место · ' : ''}${escapeHtml(listing.price_compact)} · ${escapeHtml(listing.address)}"><span>${formatShortMoney(listing.price).replace(' ₽', '')}</span>${listing.approximate ? '<sup>≈</sup>' : ''}</div>`
                         : `<div class="map-price-pill tone-${listing.marker_tone}"><span class="pill-price">${listing.price_compact}</span><span class="pill-mini-badge">${listing.approximate ? '≈ ' : ''}${listing.rooms ? listing.rooms + 'к' : 'Ст.'}</span></div>`;
                     const popupHtml = listingPopup(listing) + `<div class="map-popup map-popup-meta-strip"><div class="popup-metrics"><span>доверие ${listing.source_trust_score || 60}</span><span>${listing.freshness_label || 'без даты'}</span>${listing.duplicate_count > 1 ? `<span>дублей ${listing.duplicate_count}</span>` : ''}</div></div>`;
                     addHtmlMarker(listing.lon, listing.lat, html, 'maplibre-html-marker listing-marker-anchor' + (active ? ' is-selected' : ''), popupHtml, function () {
@@ -2077,7 +2060,7 @@
                 document.querySelectorAll('[data-shortlist-toggle]').forEach(function (button) {
                     const active = shortlist.includes(Number(button.dataset.shortlistToggle));
                     button.classList.toggle('active', active);
-                    button.textContent = active ? 'В shortlist' : 'В shortlist';
+                    button.textContent = active ? 'В подборке' : 'В подборку';
                 });
                 document.querySelectorAll('[data-compare-toggle]').forEach(function (button) {
                     const active = compare.includes(Number(button.dataset.compareToggle));
@@ -2129,7 +2112,7 @@
                 shareShortlistBtn.addEventListener('click', async function () {
                     const payload = await createShare('shortlist');
                     if (payload && payload.url) {
-                        window.prompt('Share-link shortlist (HTML / PDF)', payload.url + ' | ' + (payload.pdf_url || ''));
+                        window.prompt('Ссылка на подборку (HTML / PDF)', payload.url + ' | ' + (payload.pdf_url || ''));
                     }
                 });
             }
