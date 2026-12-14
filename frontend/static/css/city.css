@@ -23,10 +23,6 @@ body.analytics-page-body,body.catalog {margin:0;background:#f2f6fb;color:#142944
 .city-survey form {margin-top:16px}
 .compare-dock[hidden],.catalog [hidden] {display:none!important}
 .analytics-page-body .shortlist-card {background:#f6f9ff;border:1px solid #dce7fa;box-shadow:none}
-.map-page-body .cluster-marker {min-width:0;padding:0;border-radius:50%;border:2px solid white;box-shadow:0 2px 6px #143c8344}
-.map-page-body .cluster-marker-meta {display:none}
-.map-page-body .cluster-count {background:#1757cf;width:32px;height:32px;color:#fff}
-.map-page-body .cluster-count:hover {background:#092c70}
 .catalog * {box-sizing:border-box}
 .catalog button,.catalog input,.catalog select {font:inherit;font-size:14px;padding:12px;border-radius:11px;border:1px solid #d3deef;color:#162e50;background:white;min-width:0}
 .catalog button,.catalog a {cursor:pointer;font-weight:600}
@@ -77,4 +73,67 @@ body.analytics-page-body,body.catalog {margin:0;background:#f2f6fb;color:#142944
 .map-page-body .workspace-nav-links {display:flex;flex-flow:row nowrap;gap:4px;width:100%}
 .map-page-body .workspace-nav-links .nav-link {font-size:11px;padding:8px 4px;flex:auto;width:auto}
 .analytics-page-body {overflow-x:clip}
+}
+
+.city-house {
+    position:relative;
+    width:42px;
+    height:42px;
+    background:center / contain no-repeat url(block.svg);
+    cursor:pointer;
+    filter:drop-shadow(0 2px 2px #12335645);
+    transition:transform .15s ease;
+}
+.city-house.villa {width:34px;height:34px;background-image:url(villa.svg)}
+.house-count,.house-approx {
+    position:absolute;
+    top:-4px;
+    right:-7px;
+    min-width:22px;
+    height:22px;
+    padding:0 4px;
+    border-radius:12px;
+    background:#102f56;
+    color:white;
+    font:700 12px/18px Inter,"Segoe UI",sans-serif;
+    text-align:center;
+    border:2px solid white;
+    box-sizing:border-box;
+}
+.house-approx {background:#fff;color:#8c360c;height:17px;min-width:17px;font-size:15px;line-height:12px;right:-4px;top:-2px;padding:0}
+.maplibre-html-marker:is(:hover,:focus-visible) {z-index:10}
+.maplibre-html-marker:is(:hover,:focus-visible) .city-house {transform:translateY(-3px) scale(1.16)}
+.house-key,.house-key span {display:flex;align-items:center;gap:5px}
+.house-key {gap:12px;color:#354f71;font-size:12px;font-weight:600;flex-wrap:wrap}
+.house-key img {width:25px;height:25px}
+.house-key button {margin-left:auto;background:#e6eeff;color:#1547ad;border:0;border-radius:9px;padding:9px;font:inherit;cursor:pointer}
+.house-key button:hover {background:#d6e5ff}
+.map-page-body .workspace-nav-links .city-back {font-size:13px;flex-shrink:0}
+@media(max-width:760px) {
+    .city-house {width:35px;height:35px}
+    .city-house.villa {width:29px;height:29px}
+    .map-page-body .workspace-nav-links .city-back {padding:0 6px;font-size:12px;gap:2px}
+    .catalog .city-nav .brand {margin-left:auto}
+    .catalog .city-nav div {width:100%}
+}
+@media(prefers-reduced-motion:reduce) {.city-house {transition:none}}
+
+@media(max-width:760px) {
+    body.map-page-body .workspace-canvas {position:fixed;inset:0;width:100%;height:100dvh;min-height:0}
+    body.map-page-body .workspace-nav-floating {position:fixed;inset:8px 8px auto;width:auto;max-width:none;justify-content:center}
+    body.map-page-body .workspace-nav-links {display:flex;flex-flow:row nowrap;width:100%}
+    body.map-page-body .map-summary-chip {top:70px;left:8px;right:8px;width:auto;padding:7px 10px}
+    .map-page-body .map-summary-chip-shell {display:flex;justify-content:space-between;align-items:center;gap:4px}
+    .map-page-body .map-summary-chip-text {display:none}
+    .map-page-body .map-summary-chip-metrics {gap:3px}
+    body.map-page-body .map-sheet-toggle {bottom:35px;left:14px;right:auto;transform:none;width:auto;background:#1754cd;color:white}
+    body.map-page-body .map-controls-overlay[data-sheet-state="closed"] {visibility:hidden;pointer-events:none}
+    body.map-page-body .map-controls-overlay[data-sheet-state="open"] {z-index:28}
+    body.map-page-body .map-sheet-panel {max-width:100%;max-height:80dvh;overflow-y:auto}
+}
+
+@media(max-width:760px) {
+    body.map-page-body .map-sheet-panel {width:calc(100vw - 20px)}
+    .map-page-body .map-view-switcher,.map-page-body .map-layer-toggles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .map-page-body .map-view-option,.map-page-body .map-layer-toggle {font-size:11px;padding:8px 2px}
 }

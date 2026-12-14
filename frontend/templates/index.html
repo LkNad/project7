@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/static/css/back.css">
     <title>Карта выбора недвижимости</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,8 +22,8 @@
                 <h1>{{ page_title }}</h1>
             </div>
                 <div class="workspace-nav-links">
-                    <a href="{{ url_for('workspace.map_page') }}" class="nav-link {% if page_kind == 'map' %}active{% endif %}">Карта</a>
-                    <a href="{{ url_for('workspace.index') }}" class="nav-link {% if page_kind != 'map' %}active{% endif %}">Подбор</a>
+                    {% include "_back.html" %}
+                    <a href="/" class="nav-link">Подбор</a>
                     <a href="/catalog" class="nav-link">Аренда</a>
                     <a href="{{ url_for('workspace.data_quality_page') }}" class="nav-link">Качество данных</a>
                 </div>
@@ -37,7 +38,7 @@
                     <p class="empty-state map-empty-overlay">{{ map_context.empty_message }}</p>
                     {% endif %}
 
-                    <button type="button" class="map-sheet-toggle" aria-expanded="false" aria-controls="map-filter-sheet">Панель карты</button>
+                    <button type="button" class="map-sheet-toggle" aria-expanded="false" aria-controls="map-filter-sheet">Поиск и фильтры</button>
 
                     <div class="map-overlay map-controls-overlay" id="map-filter-sheet" data-sheet-state="closed">
                         <div class="map-sheet-backdrop" data-map-sheet-close></div>
@@ -54,8 +55,8 @@
                             <section class="map-sidebar-section map-sidebar-overview">
                                 <div class="map-panel-head map-sidebar-head">
                                     <div>
-                                        <span class="section-kicker">Режим карты</span>
-                                        <h3>Карта рыночного выбора</h3>
+                                        <span class="section-kicker">CityPriceMap</span>
+                                        <h3>Квартиры Москвы</h3>
                                     </div>
                                     <span class="compact-map-meta compact-map-meta-strong">{{ map_context.listings|length }} на карте</span>
                                 </div>
@@ -81,7 +82,12 @@
                                     </div>
                                     <p id="no-matches" hidden>Совпадений нет</p>
                                 </details>
-                                <p class="offer-guide">Число на группе — количество предложений. Нажмите для приближения. Знак ≈ означает примерное место, адрес уточняйте в объявлении.</p>
+                                <div class="house-key">
+                                    <span><img src="/static/css/villa.svg" alt="">Квартира</span>
+                                    <span><img src="/static/css/block.svg" alt="">Группа</span>
+                                    <button type="button" id="fit-city">Показать все</button>
+                                </div>
+                                <p class="offer-guide">Нажмите на дом с числом, чтобы приблизить группу. Знак ≈ отмечает примерное расположение.</p>
                                 {% if results_count > map_context.listings|length %}<p class="offer-guide">Без координат · {{ results_count - map_context.listings|length }}</p>{% endif %}
                                 <div class="map-view-switcher" role="tablist" aria-label="Режим отображения карты">
                                     <button type="button" class="map-view-option active" data-view-mode="hybrid">Смешанный</button>
@@ -92,11 +98,6 @@
                                     <label class="map-layer-toggle active"><input type="checkbox" data-layer-toggle="districts" checked>Районы</label>
                                     <label class="map-layer-toggle active"><input type="checkbox" data-layer-toggle="listings" checked>Объекты</label>
                                     <label class="map-layer-toggle active"><input type="checkbox" data-layer-toggle="signals" checked>Сигналы</label>
-                                </div>
-                                <div class="map-legend-inline">
-                                    <span><i class="legend-swatch district"></i>Районы</span>
-                                    <span><i class="legend-swatch cluster"></i>Кластеры</span>
-                                    <span><i class="legend-swatch listing"></i>Объекты</span>
                                 </div>
                                 <div class="map-sidebar-note-grid">
                                     <span>Точные координаты: {{ data_quality.exact_geo }}</span>
@@ -1287,7 +1288,7 @@
                 if (onClick) {
                     element.tabIndex = 0;
                     element.setAttribute('role', 'button');
-                    element.setAttribute('aria-label', element.textContent.trim() || 'Показать объявление');
+                    element.setAttribute('aria-label', element.firstElementChild?.getAttribute('aria-label') || element.textContent.trim() || 'Показать объявление');
                     element.addEventListener('keydown', e => {
                         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
                     });
@@ -1311,12 +1312,6 @@
                 return 'listing';
             }
 
-            function getCellSize(zoom) {
-                if (zoom <= Number(mapData.clustering.district_view_zoom || 11)) return Number(mapData.clustering.base_cell || 0.018);
-                if (zoom <= Number(mapData.clustering.cluster_max_zoom || 13)) return Number(mapData.clustering.mid_cell || 0.01);
-                return Number(mapData.clustering.detail_cell || 0.0045);
-            }
-
             function inViewport(item) {
                 const viewport = map.getBounds();
                 return viewport && viewport.contains([item.lon, item.lat]);
@@ -1331,7 +1326,7 @@
                 const visibleDistricts = new Set(dataset.map(function (item) { return item.district; }).filter(Boolean));
                 const avgPrice = dataset.length ? dataset.reduce(function (sum, item) { return sum + Number(item.price || 0); }, 0) / dataset.length : 0;
                 const topListing = dataset.slice().sort(function (a, b) { return Number(b.scenario_score || 0) - Number(a.scenario_score || 0); })[0];
-                viewportListingCount.textContent = String(dataset.length || 0);
+                viewportListingCount.textContent = 'На экране · ' + dataset.length;
                 viewportDistrictCount.textContent = String(visibleDistricts.size || 0) + ' районов';
                 viewportAvgPrice.textContent = dataset.length ? formatShortMoney(avgPrice) : '—';
                 viewportSummaryText.textContent = topListing
@@ -1412,14 +1407,25 @@
                 if (viewLevel(zoom) === 'listing') {
                     return dataset.map((item) => ({ type: 'single', lat: item.lat, lon: item.lon, items: [item], score: item.scenario_score }));
                 }
-                const cell = getCellSize(zoom);
-                const groups = new Map();
-                dataset.forEach((item) => {
-                    const key = [Math.floor(item.lat / cell), Math.floor(item.lon / cell)].join(':');
-                    if (!groups.has(key)) groups.set(key, []);
-                    groups.get(key).push(item);
-                });
-                return Array.from(groups.values()).map((group) => {
+                // Form groups in screen pixels so the icons have room at every latitude.
+                const spacing = window.innerWidth <= 760 ? 42 : 51;
+                const groups = [];
+                for (const item of dataset) {
+                    const point = map.project([item.lon, item.lat]);
+                    const group = { x: point.x, y: point.y, items: [item] };
+                    // Recheck the new center after every merge to avoid overlapping houses.
+                    while (true) {
+                        const index = groups.findIndex(g => Math.hypot(g.x - group.x, g.y - group.y) < spacing);
+                        if (index < 0) break;
+                        const nearby = groups.splice(index, 1)[0];
+                        const weight = nearby.items.length / (group.items.length + nearby.items.length);
+                        group.x += (nearby.x - group.x) * weight;
+                        group.y += (nearby.y - group.y) * weight;
+                        group.items.push(...nearby.items);
+                    }
+                    groups.push(group);
+                }
+                return groups.map(({items: group}) => {
                     if (group.length === 1) {
                         const item = group[0];
                         return { type: 'single', lat: item.lat, lon: item.lon, items: group, score: item.scenario_score };
@@ -1727,23 +1733,17 @@
                 const clusters = clusterListings(mapData.listings || [], zoom);
                 clusters.forEach((cluster) => {
                     if (cluster.type === 'cluster') {
-                        const averageScore = cluster.items.reduce((sum, item) => sum + Number(item.scenario_score || 0), 0) / cluster.items.length;
                         const prices = cluster.items.map((item) => Number(item.price || 0)).filter(Boolean).sort((a, b) => a - b);
                         const priceRange = prices.length ? `${formatShortMoney(prices[0])}–${formatShortMoney(prices[prices.length - 1])}` : '—';
                         const metroFast = cluster.items.filter((item) => Number(item.metro_time_min || 99) <= 12).length;
                         const html = `
-                            <div class="cluster-marker tone-${toneClass(cluster.score)}" title="${cluster.items.length} объявл. · ${priceRange}">
-                                <span class="cluster-count">${cluster.items.length}</span>
-                                <div class="cluster-marker-meta">
-                                    <strong>Объявления</strong>
-                                    <small>${priceRange}</small>
-                                    <b>${averageScore.toFixed(0)}</b>
-                                </div>
+                            <div class="city-house apartment-block" aria-label="Приблизить группу · ${cluster.items.length} объявлений · ${priceRange}">
+                                <span class="house-count">${cluster.items.length}</span>
                             </div>`;
                         addHtmlMarker(cluster.lon, cluster.lat, html, 'maplibre-html-marker cluster-marker-anchor', `
                             <div class="map-popup cluster-popup">
                                 <strong>${cluster.items.length} объектов в зоне</strong>
-                                <p>Средняя цена ${formatMoney(cluster.avgPrice)} · диапазон ${priceRange}. Лучший сигнал: ${cluster.topItem ? cluster.topItem.title : '—'}.</p>
+                                <p>Средняя цена ${formatMoney(cluster.avgPrice)} · диапазон ${priceRange}. Лучший сигнал: ${cluster.topItem ? escapeHtml(cluster.topItem.title) : '—'}.</p>
                                 <div class="popup-metrics"><span>Сценарий ${Number(cluster.score).toFixed(1)}</span><span>Быстрое метро: ${metroFast}</span><span>Средний срез</span></div>
                             </div>`, function () {
                             setDetailPanel(clusterDetailPayload(cluster, priceRange, metroFast));
@@ -1756,7 +1756,7 @@
                     const compact = zoom < detailZoom && !active;
                     const showPrice = active || zoom >= Number(mapData.clustering.price_marker_zoom || 14);
                     const html = compact || !showPrice
-                        ? `<div class="listing-marker-pin ${listing.approximate ? 'approx' : ''} tone-${listing.marker_tone}"><span class="pin-core"></span></div>`
+                        ? `<div class="city-house villa" aria-label="Квартира · ${escapeHtml(listing.price_compact)} · ${escapeHtml(listing.address)}">${listing.approximate ? '<span class="house-approx">≈</span>' : ''}</div>`
                         : `<div class="map-price-pill tone-${listing.marker_tone}"><span class="pill-price">${listing.price_compact}</span><span class="pill-mini-badge">${listing.approximate ? '≈ ' : ''}${listing.rooms ? listing.rooms + 'к' : 'Ст.'}</span></div>`;
                     const popupHtml = listingPopup(listing) + `<div class="map-popup map-popup-meta-strip"><div class="popup-metrics"><span>доверие ${listing.source_trust_score || 60}</span><span>${listing.freshness_label || 'без даты'}</span>${listing.duplicate_count > 1 ? `<span>дублей ${listing.duplicate_count}</span>` : ''}</div></div>`;
                     addHtmlMarker(listing.lon, listing.lat, html, 'maplibre-html-marker listing-marker-anchor' + (active ? ' is-selected' : ''), popupHtml, function () {
@@ -1789,6 +1789,27 @@
                     duration: 0
                 });
             }
+
+            document.getElementById('fit-city')?.addEventListener('click', () => {
+                popup.remove();
+                setMapSheetState(false);
+                setDetailDrawerState(false);
+                const items = mapData.listings || [];
+                if (!items.length) return applyInitialViewport();
+                uiState.activeOffer = null;
+                uiState.viewMode = 'listings';
+                uiState.layers.listings = true;
+                syncMapUiState();
+                const bounds = new maplibregl.LngLatBounds();
+                items.forEach(item => bounds.extend([item.lon, item.lat]));
+                const mobile = window.innerWidth <= 760;
+                map.fitBounds(bounds, {
+                    padding: mobile ? {top: 135, bottom: 105, left: 30, right: 30}
+                        : {top: 150, bottom: 60, left: Math.min(458, window.innerWidth * 0.46), right: 65},
+                    maxZoom: 15, duration: 0
+                });
+                redrawMapLayers();
+            });
 
             function initializeStyleDependentLayers() {
                 const style = map.getStyle();
