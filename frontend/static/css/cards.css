@@ -464,3 +464,5 @@
 .listing-footer a:hover {
     text-decoration: underline;
 }
+
+.detail-photo {width:100%;max-height:440px;object-fit:contain;background:#f2f4f1;border-radius:14px}

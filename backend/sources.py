@@ -169,18 +169,26 @@ def publish(inputs, db, minimum=1, preview=False, batch=None, stats=None):
     return writer.merge(rows, batch=batch, stats=stats)
 
 
-def save_catalog(conn, rows):
-    """Use a separate market in the same transaction, outside Moscow geocoding."""
+def ensure_catalog(conn):
+    """Upgrade existing catalogs without losing listings."""
     conn.execute("""CREATE TABLE IF NOT EXISTS cian_catalog (
         url TEXT PRIMARY KEY, title TEXT, address TEXT, price INTEGER,
-        unit TEXT, updated TEXT)""")
+        unit TEXT, updated TEXT, image_url TEXT DEFAULT '')""")
+    if "image_url" not in {col[1] for col in conn.execute("PRAGMA table_info(cian_catalog)")}:
+        conn.execute("ALTER TABLE cian_catalog ADD COLUMN image_url TEXT DEFAULT ''")
+
+
+def save_catalog(conn, rows):
+    ensure_catalog(conn)
     new = 0
     for row in rows:
         new += not conn.execute("SELECT 1 FROM cian_catalog WHERE url=?", (row["url"],)).fetchone()
-        conn.execute("""INSERT INTO cian_catalog VALUES
-            (:url, :title, :address, :price, :unit, CURRENT_TIMESTAMP)
+        conn.execute("""INSERT INTO cian_catalog (url,title,address,price,unit,updated,image_url) VALUES
+            (:url, :title, :address, :price, :unit, CURRENT_TIMESTAMP, :image_url)
             ON CONFLICT(url) DO UPDATE SET title=excluded.title, address=excluded.address,
-            price=excluded.price, unit=excluded.unit, updated=excluded.updated""", row)
+            price=excluded.price, unit=excluded.unit, updated=excluded.updated,
+            image_url=COALESCE(NULLIF(excluded.image_url,''), cian_catalog.image_url)""",
+            {"image_url": "", **row})
     return new
 
 

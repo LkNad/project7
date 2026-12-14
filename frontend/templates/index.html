@@ -60,6 +60,9 @@
                                     <span class="compact-map-meta compact-map-meta-strong">{{ map_context.listings|length }} на карте</span>
                                 </div>
                                 <input type="hidden" name="feed" value="{{ feed }}">
+                                {% if request.values.get('photos') == '1' and request.values.get('action') != 'reset_filters' %}
+                                <label class="photo-filter"><input type="checkbox" name="photos" value="1" checked> Только с фото</label>
+                                {% endif %}
                                 {% if location_query %}
                                 <input type="hidden" name="location" value="{{ location_query }}">
                                 <a class="location-filter" href="{{ url_for('workspace.map_page', price_min=current_filters.price_range[0], price_max=current_filters.price_range[1], district=current_filters.district or '', rooms=current_filters.rooms, map_mode=current_filters.map_mode, feed=feed) }}">Снять фильтр «{{ location_query }}» ×</a>
@@ -346,6 +349,7 @@
                 <div class="market-tools">
                     <h2 aria-live="polite">Объявления <span id="market-total">{{ results_count }}</span></h2>
                     <input type="search" placeholder="Улица, район или метро" id="market-search" form="market-filters" name="q" value="{{ '' if request.args.get('action') == 'reset_filters' else request.args.get('q', '') }}" aria-label="Поиск по найденным квартирам">
+                    <label class="photo-filter"><input type="checkbox" id="with-photo" form="market-filters" name="with_photo" value="1"> Только с фото</label>
                     <select id="market-order" aria-label="Сортировка квартир">
                         <option value="rating">По рейтингу</option>
                         <option value="asc">Сначала дешевле</option>
@@ -361,7 +365,7 @@
                              data-meter="{{ listing.price_per_m2 }}" data-rating="{{ loop.revindex }}"
                              data-location="{{ listing.address }} {{ listing.district }} {{ listing.metro_station or '' }}">
                         {% if listing.image_url %}
-                        <img loading="lazy" src="{{ listing.image_url }}" alt="" class="property-photo">
+                        <img loading="lazy" src="{{ listing.image_url }}" referrerpolicy="no-referrer" alt="{{ listing.title }}" class="property-photo">
                         {% endif %}
                         <div class="market-address">
                             <a class="property-title" href="/listing/{{ listing.id }}">{{ listing.rooms ~ '-комн. квартира' if listing.rooms else 'Студия' }}, {{ '%g'|format(listing.area) }} м²{% if listing.floor %}, {{ listing.floor }}{% if listing.total_floors %}/{{ listing.total_floors }}{% endif %} этаж{% endif %}</a>
@@ -441,6 +445,7 @@
                 <p id="market-empty" hidden>Объявлений не найдено. Измените адрес или сбросьте фильтры.</p>
                 <button type="button" id="market-more" hidden>Показать ещё</button>
             </section>
+            <script src="/static/photos.js" defer></script>
             <script src="/static/market.js" defer></script>
             <section class="premium-panel shortlist-panel analytics-layer">
                 <div class="section-head compact-head shortlist-head">

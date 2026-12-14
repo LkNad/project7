@@ -237,3 +237,12 @@ body.analytics-page-body,body.catalog {margin:0;background:var(--linen);color:va
     .city-hero {margin:0}
     .market-result .property-title {font-size:17px}
 }
+
+.catalog-photo {width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-bottom:12px}
+@media(max-width:850px) {.property-photo {height:auto;max-height:250px;object-fit:cover}}
+
+.photo-filter {display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:14px;color:var(--ink)}
+body .photo-filter input[type=checkbox] {width:17px;height:17px;padding:0;accent-color:var(--pine)}
+.catalog-tools {flex-wrap:wrap}
+.catalog-tools .photo-filter {margin-left:auto}
+@media(max-width:600px) {.catalog-tools .photo-filter {margin-left:0}}

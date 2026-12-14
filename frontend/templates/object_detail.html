@@ -15,6 +15,10 @@
         <div class="container analytics-page-container">
             <div class="return-strip">{% include "_back.html" %}</div>
             {% if listing %}
+            {% if listing.image_url %}
+            <img class="detail-photo" src="{{ listing.image_url }}" referrerpolicy="no-referrer" alt="{{ listing.title }}">
+            <script src="/static/photos.js"></script>
+            {% endif %}
             <section class="premium-panel analytics-header detail-hero-panel">
                 <div class="analytics-hero-compact detail-hero-grid">
                     <div class="analytics-hero-copy">

@@ -1,5 +1,6 @@
 const cards = [...document.querySelectorAll('.offers article')];
 const saved = document.querySelector('#saved');
+const photos = document.querySelector('#with-photo');
 const more = document.querySelector('#more');
 const storageKey = 'city.catalog.favorites';
 let favorites = new Set();
@@ -15,7 +16,7 @@ function render() {
         const heart = card.querySelector('.heart');
         heart.textContent = chosen ? '♥' : '♡';
         heart.setAttribute('aria-pressed', String(chosen));
-        const match = !onlySaved || chosen;
+        const match = (!onlySaved || chosen) && (!photos.checked || card.querySelector('img'));
         if (match) count++;
         card.hidden = !match || count > limit;
     }
@@ -34,6 +35,8 @@ document.querySelector('.offers').addEventListener('click', event => {
     try { localStorage.setItem(storageKey, JSON.stringify([...favorites])); } catch {}
     render();
 });
+photos.onchange = () => { limit = 24; render(); };
+document.querySelector('.offers').addEventListener('photo-missing', () => { if (photos.checked) render(); });
 saved.onclick = () => { onlySaved = !onlySaved; limit = 24; render(); };
 more.onclick = () => { limit += 24; render(); };
 render();

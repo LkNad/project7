@@ -35,6 +35,39 @@ def offer_link(card, base):
     return None
 
 
+def photo_url(value):
+    """Only allow property media from the Cian image CDN."""
+    value = (value or "").strip()
+    if value.startswith("//"):
+        value = "https:" + value
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return ""
+    if (parsed.scheme != "https" or not re.fullmatch(r"(?:images\d*|cdn)\.cdn-cian\.ru", parsed.netloc)
+            or not re.fullmatch(r"/images/[\w/-]*\d[\w-]*\.(?:jpg|jpeg|webp|png|avif)", parsed.path, re.I)):
+        return ""
+    return value
+
+
+def card_photo(card, url):
+    for image in card.select("img, picture source"):
+        anchor = image.find_parent("a", href=True)
+        if anchor and offer_link(anchor, url) != url:
+            continue
+        if image.find_parent(attrs={"data-name": re.compile("agent|avatar|author|logo|seller|developer", re.I)}):
+            continue
+        if re.search("логотип|аватар|риелтор|агентство", image.get("alt", ""), re.I):
+            continue
+        for key in ("data-src", "data-original", "src", "data-srcset", "srcset"):
+            raw = image.get(key, "")
+            for part in raw.split(",") if key.endswith("srcset") else [raw]:
+                candidate = photo_url(part.strip().split(" ")[0])
+                if candidate:
+                    return candidate
+    return ""
+
+
 def parse_card(card, base=BASE, compact=False):
     url = offer_link(card, base)
     if not url:
@@ -98,7 +131,7 @@ def parse_card(card, base=BASE, compact=False):
     walk = re.search(r"(\d+)\s*мин(?:ут[аы]?|\.)?\s*пешком", text(card), re.I)
     count = int(rooms[1]) if rooms else 0
     kind = f"{count}-комн. квартира" if count else "Студия"
-    return dict(url=url, address=", ".join(geo), district=district, rooms=count,
+    return dict(url=url, image_url=card_photo(card, url), address=", ".join(geo), district=district, rooms=count,
                 title=f"{kind}, {meters:g} м²", price=rubles, area=meters,
                 floor=int(floor[1]) if floor else None,
                 total_floors=int(floor[2]) if floor else None,

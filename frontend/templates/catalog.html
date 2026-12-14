@@ -31,6 +31,7 @@
 </form>
 <div class="catalog-tools">
 <h2 aria-live="polite">Объявления · <span id="total">{{ listings|length }}</span></h2>
+<label class="photo-filter"><input type="checkbox" id="with-photo"> Только с фото</label>
 <button type="button" aria-pressed="false" id="saved">♡ Избранное</button>
 </div>
 <div class="offers">
@@ -40,6 +41,7 @@
 {% if order in ['asc','desc'] %}{% set offers = offers|sort(attribute='price', reverse=order=='desc') %}{% endif %}
 {% for row in offers %}
 <article>
+{% if row.image_url %}<img class="catalog-photo" src="{{ row.image_url }}" loading="lazy" referrerpolicy="no-referrer" alt="{{ row.title }}">{% endif %}
 <div class="offer-line">
 <span class="unit">{{ {'₽':'Продажа','₽/сутки':'Посуточно','₽/мес.':'Помесячно'}.get(row.unit, row.unit) }}</span>
 <button class="heart" type="button" aria-label="В избранное · {{ row.address }}" aria-pressed="false">♡</button>
@@ -55,6 +57,7 @@
 <p id="none" hidden>Нет подходящих квартир. Проверьте фильтры и избранное.</p>
 <button id="more" hidden>Показать ещё</button>
 </main>
+<script src="/static/photos.js"></script>
 <script src="/static/catalog.js"></script>
 </body>
 </html>

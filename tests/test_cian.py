@@ -109,3 +109,54 @@ def test_rendered_metro_labels():
         "м. Физтех</span>", 'м. Физтех</span><a data-name="GeoLabel">14к4</a>')
     row, = parse_page(html)
     assert (row["metro_station"], row["metro_time_min"]) == ("Физтех", 7)
+
+
+PHOTO = "https://images.cdn-cian.ru/images/kvartira-moskva-1234567-1.jpg"
+
+
+def test_photo_source_and_update(tmp_path):
+    import sqlite3
+    from contextlib import closing
+    from cian_import import refresh
+
+    db = tmp_path / "offers.db"
+    card = HTML.replace("Пример", f'<img src="placeholder.svg" data-src="{PHOTO}">')
+    second = card.replace("123456789", "123456790").replace("1234567-1", "2345678-1")
+    assert [row["image_url"] for row in parse_page(card + second)] == [PHOTO, PHOTO.replace("1234567", "2345678")]
+    assert not parse_page(card.replace("cdn-cian.ru", "cdn-cian.ru.example.org"))[0]["image_url"]
+    assert refresh([card], db) == 1
+    updated = PHOTO.replace("-1.jpg", "-2.jpg")
+    refresh([card.replace(PHOTO, updated)], db)
+    refresh([HTML], db)
+    with closing(sqlite3.connect(db)) as conn:
+        assert conn.execute("SELECT image_url FROM listings").fetchall() == [(updated,)]
+
+
+def test_catalog_migration_and_backfill(tmp_path):
+    import sqlite3
+    from contextlib import closing
+    from cian_import import refresh
+    from backend.sources import catalog_rows
+    from refresh_photos import save_photo, detail_photo
+
+    db = tmp_path / "catalog.db"
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("""CREATE TABLE cian_catalog (url TEXT PRIMARY KEY, title TEXT,
+                     address TEXT, price INTEGER, unit TEXT, updated TEXT)""")
+        conn.execute("INSERT INTO cian_catalog VALUES ('old','Студия','Москва',34000,'₽/мес.',CURRENT_TIMESTAMP)")
+    tile = HTML.replace("/sale/", "/rent/").replace("000 ₽", "000 ₽/сут.")
+    refresh([tile.replace("Пример", f'<img srcset="{PHOTO} 1x">'), HTML], db)
+    refresh([tile], db)
+    assert {row["image_url"] for row in catalog_rows(db)} == {"", PHOTO}
+    target = parse_page(HTML)[0]["url"]
+    meta = f'<meta property="og:image" content="{PHOTO}">'
+    assert detail_photo(meta, target, target) == PHOTO
+    assert not detail_photo(meta, target, target.replace("123456789", "42"))
+    with closing(sqlite3.connect(db)) as conn:
+        assert save_photo(conn, target, PHOTO) == 1
+        assert save_photo(conn, target, PHOTO) == 0
+        assert conn.execute("SELECT price,image_url FROM listings").fetchone() == (13125000, PHOTO)
+    from main.app import create_app
+    app = create_app({"TESTING": True, "DB_PATH": str(db), "AUTO_BOOTSTRAP_RUNTIME_DATASET": False})
+    for path in ("/", "/catalog", "/listing/1"):
+        assert PHOTO in app.test_client().get(path).get_data(as_text=True)

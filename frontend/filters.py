@@ -662,6 +662,8 @@ def build_page_context(form=None, db_path=None, user_weights=None):
     districts = (load_districts_from_db(db_path=db_path) if feed == "all" else None) or computed_districts
     filtered_listings = filter_listings(enriched_listings, current_filters)
     location_query = (form.get("location") or "").strip() if form and form.get("action") != "reset_filters" else ""
+    if form and form.get("photos") == "1" and form.get("action") != "reset_filters":
+        filtered_listings = [item for item in filtered_listings if item.get("image_url")]
     if location_query:
         words = location_query.lower().replace("ё", "е").split()
 
