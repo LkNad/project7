@@ -9,6 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/maplibre-gl.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/city.css') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
 <body class="{{ 'map-page-body' if page_kind == 'map' else 'analytics-page-body' }}">
@@ -22,6 +23,7 @@
                 <div class="workspace-nav-links">
                     <a href="{{ url_for('workspace.map_page') }}" class="nav-link {% if page_kind == 'map' %}active{% endif %}">Карта</a>
                     <a href="{{ url_for('workspace.index') }}" class="nav-link {% if page_kind != 'map' %}active{% endif %}">Подбор</a>
+                    <a href="/catalog" class="nav-link">Аренда</a>
                     <a href="{{ url_for('workspace.data_quality_page') }}" class="nav-link">Качество данных</a>
                 </div>
         </nav>
@@ -256,20 +258,13 @@
                 </div>
             </section>
             {% else %}
+            {% include "_navigation.html" %}
+            <header class="city-hero">
+                <small>МОСКВА · ПРОДАЖА</small>
+                <h1>{{ 'Подбор квартиры' if current_filters.map_mode == 'overall' else map_context.scenario.workspace_title }}</h1>
+                <p>{{ map_context.scenario.description }}</p>
+            </header>
             <section class="analytics-header premium-panel">
-                <div class="analytics-hero-compact">
-                    <div class="analytics-hero-copy">
-                        <span class="section-kicker">Аналитика</span>
-                        <h3>{{ map_context.scenario.workspace_title }}</h3>
-                        <p class="section-note">{{ map_context.scenario.description }}</p>
-                    </div>
-                    <div class="analytics-hero-actions">
-                        <a class="btn-link-map" href="{{ url_for('workspace.catalog') }}">Аренда и регионы</a>
-                        <a class="btn-link-map" href="{{ url_for('workspace.map_page', feed='latest') }}">Последний сбор</a>
-                        <button type="button" class="btn-link-map compare-jump-btn" id="compare-jump-btn">К сравнению</button>
-                        <a href="{{ url_for('workspace.map_page') }}" class="btn-link-map">Открыть карту</a>
-                    </div>
-                </div>
                 <form method="POST" class="analytics-toolbar-form premium-control-strip">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <div class="analytics-scenario-bar">
@@ -316,21 +311,15 @@
                 </form>
             </section>
 
-            <section class="premium-panel onboarding-panel analytics-layer">
-                <div class="section-head compact-head">
-                    <div>
-                        <span class="section-kicker">Onboarding</span>
-                        <h3>Короткий опрос вместо ручной настройки</h3>
-                        <p class="section-note">Ответьте, что важнее: баланс, семья, цена или быстрое метро — и система подстроит пресет под сценарий.</p>
-                    </div>
-                </div>
+            <details class="city-survey premium-panel">
+                <summary>Помочь с выбором? Пройти короткий опрос</summary>
                 <form method="POST" class="onboarding-form" id="onboarding-form">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="preset" id="onboarding-preset" value="balanced-top">
                     <div class="onboarding-grid">
                         <label class="control-field"><span class="control-label control-label-inline">Что важнее</span><select id="onboarding-priority"><option value="balanced-top">Баланс</option><option value="family-ready">Семья</option><option value="value-deals">Цена / качество</option><option value="fast-metro">Быстро до метро</option></select></label>
-                        <label class="control-field"><span class="control-label control-label-inline">Комфортная цена</span><select id="onboarding-budget"><option value="balanced-top">Средняя по рынку</option><option value="value-deals">Хочу value-сделки</option></select></label>
-                        <label class="control-field"><span class="control-label control-label-inline">Сколько важен транспорт</span><select id="onboarding-commute"><option value="balanced-top">Умеренно</option><option value="fast-metro">Максимально</option></select></label>
+                        <label class="control-field"><span class="control-label control-label-inline">Комфортная цена</span><select id="onboarding-budget"><option value="balanced-top">Средняя по рынку</option><option value="value-deals">Выгодные предложения</option></select></label>
+                        <label class="control-field"><span class="control-label control-label-inline">Насколько важен транспорт</span><select id="onboarding-commute"><option value="balanced-top">Умеренно</option><option value="fast-metro">Максимально</option></select></label>
                     </div>
                     <div class="control-actions analytics-actions-bar">
                         <button type="submit" class="btn-apply">Получить сценарий</button>
@@ -338,10 +327,36 @@
                         <a href="{{ url_for('account.account_page') }}" class="btn-link-map">Аккаунт</a>
                     </div>
                 </form>
-            </section>
+            </details>
             {% endif %}
 
             {% if page_kind != 'map' %}
+            <section class="premium-panel shortlist-panel analytics-layer">
+                <div class="section-head compact-head shortlist-head">
+                    <div>
+                        <span class="section-kicker">Подходит по фильтрам · {{ data_quality.filtered }}</span>
+                        <h3>Лучшие совпадения</h3>
+                    </div>
+                    <div class="analytics-hero-actions">
+                        <a class="btn-link-map" href="/map?feed=latest">Последний сбор</a>
+                        <button type="button" class="btn-link-map compare-jump-btn" id="compare-jump-btn">К сравнению</button>
+                    </div>
+                </div>
+                <div class="shortlist-grid">
+                    {% for listing in shortlist %}
+                    <article class="shortlist-card">
+                        <span class="shortlist-rank">#{{ loop.index }}</span>
+                        <strong>{{ listing.title or listing.address }}</strong>
+                        <p>{{ listing.district }} · {{ "{:,.0f}".format(listing.price).replace(",", " ") }} ₽</p>
+                        <div class="shortlist-actions">
+                            <a href="{{ url_for('workspace.map_page', focus_listing=listing.id) }}">На карте</a>
+                            {% if listing.url %}<a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">Источник</a>{% endif %}
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+            </section>
+
             <section class="premium-panel product-status-panel analytics-layer status-{{ status.kind }}">
                 <div class="section-head compact-head">
                     <div>
@@ -369,40 +384,17 @@
                 <div class="analytics-health-grid">
                     <article><span>В выборке</span><strong>{{ data_quality.filtered }}</strong><small>{{ data_quality.coverage_percent }}% от всей базы</small></article>
                     <article><span>Точные координаты</span><strong>{{ data_quality.exact_geo }}</strong><small>Nominatim / адресный geocoder</small></article>
-                    <article><span>Fallback-координаты</span><strong>{{ data_quality.fallback_geo }}</strong><small>Осторожно для детального позиционирования</small></article>
+                    <article><span>Примерные координаты</span><strong>{{ data_quality.fallback_geo }}</strong><small>Осторожно для детального позиционирования</small></article>
                     <article><span>Обновлено</span><strong>{{ data_quality.latest_label }}</strong><small>{{ data_quality.source_count }} источников данных</small></article>
                 </div>
                 <p class="analytics-health-note">{{ data_quality.note }}</p>
-            </section>
-
-            <section class="premium-panel shortlist-panel analytics-layer">
-                <div class="section-head compact-head shortlist-head">
-                    <div>
-                        <span class="section-kicker">Shortlist</span>
-                        <h3>Быстрый набор сильных объектов</h3>
-                        <p class="section-note">Короткая витрина для быстрого перехода на карту или открытия источника.</p>
-                    </div>
-                </div>
-                <div class="shortlist-grid">
-                    {% for listing in shortlist %}
-                    <article class="shortlist-card">
-                        <span class="shortlist-rank">#{{ loop.index }}</span>
-                        <strong>{{ listing.title or listing.address }}</strong>
-                        <p>{{ listing.district }} · {{ listing.price_compact }}</p>
-                        <div class="shortlist-actions">
-                            <a href="{{ url_for('workspace.map_page', focus_listing=listing.id) }}">На карте</a>
-                            {% if listing.url %}<a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">Источник</a>{% endif %}
-                        </div>
-                    </article>
-                    {% endfor %}
-                </div>
             </section>
 
             <section class="premium-panel personal-lists-panel analytics-layer">
                 <div class="section-head compact-head shortlist-head">
                     <div>
                         <span class="section-kicker">Личные списки</span>
-                        <h3>Избранное и сохраненный shortlist</h3>
+                        <h3>Избранное и сохранённые подборки</h3>
                         <p class="section-note">Списки сохраняются локально в браузере и переживают перезагрузку страницы.</p>
                     </div>
                 </div>
@@ -513,7 +505,7 @@
                 <div class="section-head compact-head compare-layer-head">
                     <div>
                         <span class="section-kicker">Сравнение районов</span>
-                        <h3>Сильный вердикт по двум районам</h3>
+                        <h3>Сравнение районов</h3>
                         <p class="section-note">Компактный вердикт один к одному, затем 4 плотных сценарных сигнала без пустых зон.</p>
                         <p class="section-note"><a href="{{ url_for('workspace.methodology_page') }}">Как считаются оценки</a></p>
                     </div>
@@ -641,7 +633,7 @@
                 <div class="section-head compact-head compare-layer-head">
                     <div>
                         <span class="section-kicker">Сравнение объектов</span>
-                        <h3>Быстрый one-to-one по двум квартирам</h3>
+                        <h3>Сравнение квартир</h3>
                         <p class="section-note">Выберите до двух объектов прямо из карточек. Панель считает разницу по цене, score и ключевым сценариям.</p>
                     </div>
                 </div>
@@ -1740,7 +1732,7 @@
                         const priceRange = prices.length ? `${formatShortMoney(prices[0])}–${formatShortMoney(prices[prices.length - 1])}` : '—';
                         const metroFast = cluster.items.filter((item) => Number(item.metro_time_min || 99) <= 12).length;
                         const html = `
-                            <div class="cluster-marker tone-${toneClass(cluster.score)}">
+                            <div class="cluster-marker tone-${toneClass(cluster.score)}" title="${cluster.items.length} объявл. · ${priceRange}">
                                 <span class="cluster-count">${cluster.items.length}</span>
                                 <div class="cluster-marker-meta">
                                     <strong>Объявления</strong>
@@ -1980,7 +1972,7 @@
                 if (!compareRoot) return;
                 const compareItems = getByIds(window.__serverSavedCompare || []);
                 if (compareDock && compareDockTitle && compareDockNote) {
-                    compareDock.hidden = false;
+                    compareDock.hidden = compareItems.length === 0;
                     compareDockTitle.textContent = compareItems.length >= 2
                         ? 'Готово сравнение ' + compareItems[0].title + ' vs ' + compareItems[1].title
                         : compareItems.length === 1

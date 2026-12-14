@@ -92,6 +92,8 @@ def test_rental_catalog(tmp_path):
     app = create_app({"TESTING": True, "DB_PATH": str(db), "AUTO_BOOTSTRAP_RUNTIME_DATASET": False})
     html = app.test_client().get("/catalog?address=калининград").get_data(as_text=True)
     assert "3 600 ₽/сутки" in html and "Омск" not in html
+    cheap = app.test_client().get("/catalog?max=3600&order=asc").get_data(as_text=True)
+    assert "3 600 ₽/сутки" in cheap and "Омск" not in cheap
 
 
 def test_button_without_navigation(monkeypatch):
