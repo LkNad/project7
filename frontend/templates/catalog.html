@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аренда и регионы · CityPriceMap</title>
+<style>
+body {max-width:980px;margin:4vw auto;padding:0 20px;font:16px/1.5 system-ui;color:#162d45;background:#f3f7fa}
+a {color:#13639b} article,form {background:white;padding:18px;border-radius:12px;margin:12px 0}
+form {display:flex;flex-wrap:wrap;gap:10px} input {flex:1}
+input,select,button {border:1px solid #b2c4d4;border-radius:6px;padding:10px;font:inherit}
+button {background:#125d88;color:white;cursor:pointer} strong {float:right;margin-left:10px}
+small {color:#526879}
+</style>
+<main>
+<a href="/">CityPriceMap</a> · <a href="/map">Карта продаж Москвы</a>
+<h1>Аренда и регионы</h1>
+<p>Здесь собраны квартиры в аренду и предложения о продаже за пределами Москвы или без указания района. Они не влияют на московскую статистику.</p>
+<form>
+<input name="address" aria-label="Адрес" placeholder="Город, район или улица" value="{{ address }}">
+<select name="unit" aria-label="Тип сделки">
+{% for value, label in [('', 'Все сделки'), ('₽', 'Продажа'), ('₽/мес.', 'Аренда на месяц'), ('₽/сутки', 'Посуточно')] %}
+<option value="{{ value }}" {% if value == unit %}selected{% endif %}>{{ label }}</option>
+{% endfor %}
+</select>
+<button>Найти</button>
+</form>
+<p>Найдено объявлений · {{ listings|length }}</p>
+{% for row in listings %}
+<article>
+<strong>{{ "{:,}".format(row.price).replace(",", " ") }} {{ row.unit }}</strong>
+<a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">{{ row.title }} ↗</a>
+<div>{{ row.address }}</div>
+<small>Обновлено {{ row.updated }} UTC</small>
+</article>
+{% else %}
+<p>Попробуйте изменить фильтры или запустите автосбор с нужной выдачей Циана.</p>
+{% endfor %}
+</main>
+</html>

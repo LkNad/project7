@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from backend.sources import trends
+from backend.sources import catalog_rows, trends
 
 from flask import Blueprint, current_app, make_response, render_template, request
 
@@ -85,3 +85,13 @@ def data_quality_page():
     context = {"quality": quality, "runs": runs}
     response = make_response(render_template("data_quality.html", **context))
     return set_visitor_cookie(response, get_or_create_visitor_id())
+
+
+@workspace_bp.get("/catalog")
+def catalog():
+    rows = catalog_rows(current_app.config["DB_PATH"])
+    address = request.args.get("address", "").strip()
+    unit = request.args.get("unit", "")
+    matches = [r for r in rows if address.casefold() in r["address"].casefold()
+               and (not unit or r["unit"] == unit)]
+    return render_template("catalog.html", listings=matches, address=address, unit=unit)

@@ -1,10 +1,11 @@
-"""Read rendered Moscow apartment sale cards. No network or database side effects."""
+"""Read rendered apartment sale and rental cards. No network or database side effects."""
 import re
 from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
 BASE = "https://www.cian.ru"
+OFFER = 'a[href*="/sale/flat/"], a[href*="/rent/flat/"]'
 CARD = 'article, [data-name="CardComponent"], [data-name="OfferCard"]'
 
 
@@ -12,37 +13,69 @@ def text(node):
     return " ".join(node.stripped_strings).replace("\xa0", " ").replace("\u202f", " ") if node else ""
 
 
-def sale_link(card):
-    for anchor in card.select("a[href]"):
+def is_cian(url):
+    return url.scheme == "https" and re.fullmatch(
+        r"(?:[a-z0-9][a-z0-9-]*\.)?cian\.ru", url.netloc.lower()
+    ) is not None
+
+
+def offer_link(card, base):
+    for anchor in ([card] if card.name == "a" else card.select("a[href]")):
         try:
-            url = urlsplit(urljoin(BASE, anchor["href"]))
+            url = urlsplit(urljoin(base, anchor["href"]))
         except ValueError:
             continue
-        if url.netloc in ("www.cian.ru", "cian.ru") and re.fullmatch(r"/sale/flat/\d+/?", url.path):
-            return BASE + url.path.rstrip("/") + "/"
+        if is_cian(url) and re.fullmatch(r"/(?:sale|rent)/flat/\d+/?", url.path):
+            return "https://" + url.netloc + url.path.rstrip("/") + "/"
     return None
 
 
-def parse_card(card):
-    url = sale_link(card)
+def parse_card(card, base=BASE, compact=False):
+    url = offer_link(card, base)
     if not url:
         return None
     title = " ".join(text(t) for t in card.select(
         '[data-mark="OfferTitle"], [data-mark="OfferSubtitle"], '
         '[data-name="TitleComponent"], h2, h3'
     )) or text(card)
+    if compact:
+        title = text(card)
     area = re.search(r"(\d+(?:[.,]\d+)?)\s*м[²2]", title, re.I)
-    rooms = re.search(r"(\d+)\s*[-– ]?\s*комн", title, re.I)
+    rooms = re.search(r"(\d+)\s*[-– ]?\s*(?:комн|к\.)", title, re.I)
     studio = re.search(r"студи[яи]", title, re.I)
     price_text = text(card.select_one('[data-mark="MainPrice"], [data-name="Price"], [data-name="PriceInfo"]'))
-    price = re.search(r"([\d\s]+)\s*(?:₽|руб)", price_text)
+    if compact and not price_text:
+        # Do not concatenate an adjacent house number with the price.
+        price_node = card.find(string=re.compile(r"₽|руб\b", re.I))
+        if price_node:
+            price_text = str(price_node).replace("\xa0", " ")
+            if not re.search(r"\d", price_text):
+                price_text = text(price_node.parent)
+            if "/rent/" in url and not re.search("сут|ноч|мес|день", price_text, re.I):
+                price_text += " " + text(price_node.parent)
+    price = re.search(r"(\d[\d\s]*)\s*(?:₽|руб)", price_text)
     geo = [text(t) for t in card.select('[data-name="GeoLabel"]')]
     if not geo:
         address = text(card.select_one('[data-name="Geo"], [data-name="GeoLabels"]'))
         geo = [part.strip() for part in address.split(",") if part.strip()]
+    if compact and not geo:
+        location = card.select_one('[itemprop="address"], [data-testid*="address" i], '
+                                   '[class*="address" i], [class*="location" i]')
+        address = text(location) or next((x for x in card.stripped_strings if re.search(
+            r"(?:улица|ул\.|проспект|переулок|бульвар|шоссе|набережная)\s", x, re.I)), "")
+        geo = [part.strip() for part in address.split(",") if part.strip()]
     district = next((re.sub(r"^р-н\s+", "", x, flags=re.I)
                      for x in geo if re.match(r"^р-н\s+\S", x, re.I)), "")
-    if not (area and (rooms or studio) and price and district and "Москва" in geo):
+    rental = "/rent/" in url
+    unit = "₽"
+    if rental:
+        if re.search(r"сут|ноч|день|дн\.", price_text, re.I):
+            unit = "₽/сутки"
+        elif re.search("мес", price_text, re.I):
+            unit = "₽/мес."
+        else:
+            return None
+    if not (area and (rooms or studio) and price and geo):
         return None
     if not geo[-1] or geo[-1].startswith(("р-н ", "м. ")):
         return None
@@ -62,20 +95,34 @@ def parse_card(card):
                 floor=int(floor[1]) if floor else None,
                 total_floors=int(floor[2]) if floor else None,
                 metro_station=metro, metro_time_min=int(walk[1]) if walk else None,
-                deal_type="sale")
+                deal_type="rent" if rental else "sale", unit=unit,
+                catalog=rental or geo[0] != "Москва" or not district)
 
 
-def parse_page(html):
+def parse_page(html, base=BASE):
     soup = BeautifulSoup(html, "html.parser")
     if soup.select_one("js-challenge-loader, form[action*=captcha]"):
         raise ValueError("Циан запросил проверку доступа. Импорт остановлен.")
     result = {}
     for card in soup.select(CARD):
-        if len(set(re.findall(r"/sale/flat/(\d+)", str(card)))) > 1:
+        if len(set(re.findall(r"/(?:sale|rent)/flat/(\d+)", str(card)))) > 1:
             continue
-        row = parse_card(card)
+        row = parse_card(card, base)
         if row:
             result[row["url"]] = row
+    # Compact rental tiles can be anchors or divs with no article wrapper.
+    for anchor in soup.select(OFFER):
+        if anchor.find_parent(["article"]) or anchor.find_parent(attrs={"data-name": ["CardComponent", "OfferCard"]}):
+            continue
+        for card in [anchor, *list(anchor.parents)[:6]]:
+            if card.name in ("body", "html", "[document]"):
+                break
+            if len({a["href"].split("?")[0] for a in card.select(OFFER)}) > 1:
+                break
+            row = parse_card(card, base, compact=True)
+            if row:
+                result[row["url"]] = row
+                break
     if not result:
-        raise ValueError("Нет полных карточек продажи квартир Москвы. Проверьте разметку и доступ.")
+        raise ValueError("Нет полных карточек квартир. Проверьте разметку и доступ.")
     return list(result.values())

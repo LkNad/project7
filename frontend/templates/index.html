@@ -264,6 +264,7 @@
                         <p class="section-note">{{ map_context.scenario.description }}</p>
                     </div>
                     <div class="analytics-hero-actions">
+                        <a class="btn-link-map" href="{{ url_for('workspace.catalog') }}">Аренда и регионы</a>
                         <a class="btn-link-map" href="{{ url_for('workspace.map_page', feed='latest') }}">Последний сбор</a>
                         <button type="button" class="btn-link-map compare-jump-btn" id="compare-jump-btn">К сравнению</button>
                         <a href="{{ url_for('workspace.map_page') }}" class="btn-link-map">Открыть карту</a>

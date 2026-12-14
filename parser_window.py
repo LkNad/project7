@@ -92,7 +92,7 @@ def main():
     frame = ttk.Frame(window, padding=22)
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text="Автосбор из Циана", font=("Segoe UI", 19, "bold")).pack(anchor="w")
-    ttk.Label(frame, text="Москва  ·  Продажа квартир  ·  Сохранение после каждой страницы").pack(anchor="w")
+    ttk.Label(frame, text="Квартиры  ·  Продажа и аренда  ·  Сохранение после каждой страницы").pack(anchor="w")
     bar = ttk.Frame(frame)
     bar.pack(fill="x", pady=15)
     ttk.Label(bar, text="Лимит страниц").pack(side="left")
@@ -108,8 +108,11 @@ def main():
     log.pack(fill="both", expand=True, pady=9)
     ttk.Label(frame, text="Для остановки закройте окно сбора Edge. Уже записанные страницы сохранятся.",
               wraplength=500).pack(anchor="w")
-    ttk.Button(frame, text="Последний сбор на карте  ↗", command=lambda: webbrowser.open(MAP)).pack(
-        anchor="w", pady=(12, 0))
+    links = ttk.Frame(frame)
+    links.pack(anchor="w", pady=(12, 0))
+    ttk.Button(links, text="Продажи Москвы на карте ↗", command=lambda: webbrowser.open(MAP)).pack(side="left")
+    ttk.Button(links, text="Аренда и регионы ↗",
+               command=lambda: webbrowser.open("http://127.0.0.1:5000/catalog")).pack(side="left", padx=8)
     messages = Queue()
 
     def poll():

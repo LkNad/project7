@@ -2,6 +2,7 @@
 import argparse
 from uuid import uuid4
 import os
+import re
 import time
 from urllib.parse import urljoin, urlsplit
 from pathlib import Path
@@ -9,7 +10,7 @@ import sqlite3
 
 import requests
 
-from backend.cian import BASE, CARD, parse_page
+from backend.cian import is_cian, OFFER, parse_page
 from backend.config import resolve_path
 from backend.sources import PAGE, publish, trends
 
@@ -28,11 +29,11 @@ def capture(page):
     """Wait for rendered offers, then collect lazy-loaded cards in bounded steps."""
     from playwright.sync_api import TimeoutError as BrowserTimeout
 
-    if not page.url.startswith(BASE + "/"):
-        raise ValueError("Нужна страница www.cian.ru.")
+    if not is_cian(urlsplit(page.url)):
+        raise ValueError("Нужна страница Циана.")
     challenge = "js-challenge-loader, form[action*=captcha]"
     try:
-        page.locator(CARD).first.wait_for(state="attached", timeout=20000)
+        page.locator(OFFER).first.wait_for(state="attached", timeout=20000)
     except BrowserTimeout as exc:
         if page.locator(challenge).count() or "captcha" in page.url:
             raise ValueError("Циан запросил проверку доступа. Импорт остановлен.") from exc
@@ -40,7 +41,7 @@ def capture(page):
     for _ in range(6):
         if page.locator(challenge).count():
             raise ValueError("Циан запросил проверку доступа. Импорт остановлен.")
-        cards = page.locator(CARD)
+        cards = page.locator(OFFER)
         count = cards.count()
         if not count:
             break
@@ -49,67 +50,105 @@ def capture(page):
             cards.nth(count).wait_for(state="attached", timeout=1200)
         except BrowserTimeout:
             break
-    if not page.url.startswith(BASE + "/"):
+    if not is_cian(urlsplit(page.url)):
         raise ValueError("Страница изменилась во время загрузки.")
     html = page.content()
-    rows = parse_page(html)
-    print(f"Распознано: {len(rows)}. Пример: {rows[0]['title']}, {rows[0]['price']:,} ₽")
+    rows = parse_page(html, page.url)
+    print(f"Распознано: {len(rows)}. Пример: {rows[0]['title']}, {rows[0]['price']:,} {rows[0]['unit']}")
     return html
 
 
 def search_url(url):
+    url = url.strip().replace("\\&", "&").replace("&amp;", "&")
     parsed = urlsplit(url)
-    if not (parsed.scheme == "https" and parsed.netloc == "www.cian.ru" and
-            (parsed.path.startswith("/kupit-") or parsed.path == "/cat.php")):
-        raise ValueError("Нужна HTTPS-ссылка на выдачу продажи квартир www.cian.ru.")
+    if not (is_cian(parsed) and (parsed.path.startswith(("/kupit-", "/snyat-"))
+                                 or parsed.path in ("/cat.php", "/cat.php/"))):
+        raise ValueError("Нужна HTTPS-ссылка на список квартир Циана (cat.php, kupit- или snyat-).")
     return url
+
+
+def next_page(page):
+    """Return a validated URL, an empty string after a JS click, or None at the end."""
+    control = page.get_by_role("link", name=re.compile(r"^(Дальше|Далее|Следующая страница)$", re.I))
+    if not control.count():
+        control = page.locator('a[rel="next"], button:visible:text-is("Дальше"), '
+                               'button:visible:text-is("Далее"), [role=button]:visible:text-is("Дальше")')
+    if not control.count():
+        return None
+    item = control.first
+    href = item.get_attribute("href")
+    if href and not href.startswith("#"):
+        target = search_url(urljoin(page.url, href))
+        time.sleep(5)
+        return target
+    if not item.is_enabled():
+        return None
+    from playwright.sync_api import TimeoutError as BrowserTimeout
+    links = page.locator(OFFER).evaluate_all("els => els.map(a => a.pathname)")
+    time.sleep(5)
+    item.click(timeout=8000)
+    try:
+        page.wait_for_function(
+            "([sel, old]) => Array.from(document.querySelectorAll(sel)).some(a => !old.includes(a.pathname))",
+            arg=[OFFER, links], timeout=20000)
+    except BrowserTimeout as exc:
+        raise ValueError("После «Дальше» новые объявления не появились. Проверьте выдачу.") from exc
+    return ""
 
 
 def auto_import(page, args, db):
     batch = uuid4().hex
     target = search_url(args.start_url)
     visited, seen = set(), set()
-    processed = added = 0
+    processed = added = mapped = 0
     for number in range(1, args.auto + 1):
-        if target in visited:
+        if target and target in visited:
             print("Остановка: ссылка на страницу повторилась.")
             break
         visited.add(target)
         print(f"Страница {number}/{args.auto} · загружаю выдачу…", flush=True)
-        response = page.goto(target, wait_until="domcontentloaded", timeout=45000)
+        response = page.goto(target, wait_until="domcontentloaded", timeout=45000) if target else None
         if response and response.status >= 400:
             raise ValueError(f"Циан вернул HTTP {response.status}. Повторных запросов не будет.")
         html = capture(page)
-        rows = [r for r in parse_page(html) if r["url"] not in seen]
+        rows = [r for r in parse_page(html, page.url) if r["url"] not in seen]
         if not rows:
             print("Остановка: все карточки уже встречались в этом запуске.")
             break
-        count = publish([("cian_rows", rows)], db, preview=args.preview, batch=batch)
+        stats = {}
+        count = publish([("cian_rows", rows)], db, preview=args.preview, batch=batch, stats=stats)
         processed += count
         seen.update(r["url"] for r in rows)
         if not args.preview:
-            report = trends(db, 1)[0]
-            added += report["new"]
-            print(f"Сохранено · новых {report['new']} · обновлено {report['updated']} · "
-                  f"в базе {report['count']}", flush=True)
+            mapped += stats["map_count"]
+            added += print_stats(db, stats)
         if number == args.auto:
             break
-        next_link = page.get_by_role("link", name="Дальше", exact=True)
-        if not next_link.count():
-            next_link = page.locator('a[rel="next"]')
-        href = next_link.first.get_attribute("href") if next_link.count() else None
-        if not href:
-            print("Остановка: нет ссылки на следующую страницу.")
+        target = next_page(page)
+        if target is None:
+            print("Достигнут конец выдачи.")
             break
-        target = search_url(urljoin(page.url, href))
-        time.sleep(5)
     if args.preview:
         print(f"Проверка без записи: {processed} объявлений.")
     else:
         print(f"Готово · обработано {processed} · новых {added} · база {db}")
-        if db == DB:
+        if db == DB and processed > mapped:
+            print("Каталог: http://127.0.0.1:5000/catalog")
+        if db == DB and mapped:
             print("Карта при стандартном запуске сайта: http://127.0.0.1:5000/map?feed=latest")
         print(f'Запуск сайта: python run_project.py --skip-bootstrap --db-path "{db}"')
+
+
+def print_stats(db, stats):
+    added = stats["new_catalog"]
+    if stats["catalog"]:
+        print(f"Каталог · сохранено {stats['catalog']} · новых {added}", flush=True)
+    if stats["map_count"]:
+        report = trends(db, 1)[0]
+        added += report["new"]
+        print(f"Карта · новых {report['new']} · обновлено {report['updated']} · "
+              f"в базе {report['count']} · медиана {report['median']:,.0f} ₽/м²", flush=True)
+    return added
 
 
 def browser_pages(auto_args=None, db=None):
@@ -134,10 +173,13 @@ def browser_pages(auto_args=None, db=None):
                     raise ValueError("Импорт отменён.")
                 if answer not in ("", "+"):
                     continue
-                pages.append(capture(page))
+                pages.append(parse_page(capture(page), page.url))
                 if not answer:
                     return pages
     except (Error, EOFError) as exc:
+        if "ERR_TIMED_OUT" in str(exc) or "Timeout " in str(exc):
+            raise ValueError("Edge не дождался ответа или загрузки страницы. Проверьте ссылку "
+                             "в браузере. Уже записанные страницы сохранены.") from exc
         raise ValueError(f"Ошибка Edge или ввода: {exc}") from exc
 
 
@@ -150,7 +192,7 @@ def inputs(args):
         yield "csv", path
     if args.browser:
         for page in browser_pages():
-            yield "cian", page
+            yield "cian_rows", page
     elif args.online:
         yield "cian", download()
     for path in args.html or []:
@@ -188,13 +230,12 @@ def main():
             if args.auto:
                 browser_pages(args, db)
                 return
-            count = publish(inputs(args), db, args.minimum, preview=args.preview)
+            stats = {}
+            count = publish(inputs(args), db, args.minimum, preview=args.preview, stats=stats)
             if args.preview:
                 print(f"Проверка без записи. Во входном наборе: {count}")
                 return
-            report = trends(db, 1)[0]
-            print(f"В базе: {report['count']}. Обработано: {count}. Обновлено: {report['updated']}. Новых: {report['new']}. Снижений цены: {report['drops']}. "
-                  f"Медиана: {report['median']:,.0f} ₽/м²")
+            print_stats(db, stats)
             print(f'python run_project.py --skip-bootstrap --db-path "{db}"', flush=True)
         except (ValueError, OSError, sqlite3.Error, requests.RequestException) as exc:
             if interval is None:

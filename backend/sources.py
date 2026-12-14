@@ -44,6 +44,10 @@ def collect(inputs):
         label, parse = SOURCES[name]
         accepted = 0
         for raw in parse(payload):
+            if label == PAGE and raw.get("catalog"):
+                offers[raw["url"]] = raw
+                accepted += 1
+                continue
             if not raw.get("address") or not raw.get("district"):
                 continue
             url = urlsplit(raw.get("url", ""))
@@ -87,10 +91,17 @@ UPDATE = "UPDATE listings SET " + ", ".join(f"{field}=?" for field in FIELDS) + 
 class SnapshotWriter(DataFetcher):
     """Apply one observed batch while keeping unrelated listings and IDs intact."""
 
-    def merge(self, rows, batch=None):
+    def merge(self, rows, batch=None, stats=None):
+        catalog = [r for r in rows if r.get("catalog")]
+        rows = [r for r in rows if not r.get("catalog")]
         self.initialize_database()
         with closing(sqlite3.connect(self.db_path, timeout=15)) as conn, conn:
             conn.execute("BEGIN IMMEDIATE")
+            new_catalog = save_catalog(conn, catalog) if catalog else 0
+            if stats is not None:
+                stats.update(catalog=len(catalog), new_catalog=new_catalog, map_count=len(rows))
+            if not rows:
+                return len(catalog)
             existing = {listing_key(r): r for r in self._load_listings_from_connection(conn)}
             observations = []
             ids = []
@@ -125,7 +136,7 @@ class SnapshotWriter(DataFetcher):
             self._record_price_snapshots(conn, [dict(r, created_at=captured) for r in observations])
             self._rebuild_districts(conn)
             self._report(conn, captured, ids, added, drops, batch)
-            return len(observations)
+            return len(observations) + len(catalog)
 
     def _report(self, conn, captured, ids, added, drops, batch):
         conn.execute("CREATE TABLE IF NOT EXISTS market_runs "
@@ -147,7 +158,7 @@ class SnapshotWriter(DataFetcher):
                      (json.dumps(report, ensure_ascii=False), "{}"))
 
 
-def publish(inputs, db, minimum=1, preview=False, batch=None):
+def publish(inputs, db, minimum=1, preview=False, batch=None, stats=None):
     rows = collect(inputs)
     writer = SnapshotWriter(source=PAGE, db_path=str(db),
                             config=AppConfig(remote_geocoding_enabled=False))
@@ -155,4 +166,27 @@ def publish(inputs, db, minimum=1, preview=False, batch=None):
         raise ValueError(f"Недостаточно объявлений ({len(rows)}). База не изменена.")
     if preview:
         return len(rows)
-    return writer.merge(rows, batch=batch)
+    return writer.merge(rows, batch=batch, stats=stats)
+
+
+def save_catalog(conn, rows):
+    """Use a separate market in the same transaction, outside Moscow geocoding."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS cian_catalog (
+        url TEXT PRIMARY KEY, title TEXT, address TEXT, price INTEGER,
+        unit TEXT, updated TEXT)""")
+    new = 0
+    for row in rows:
+        new += not conn.execute("SELECT 1 FROM cian_catalog WHERE url=?", (row["url"],)).fetchone()
+        conn.execute("""INSERT INTO cian_catalog VALUES
+            (:url, :title, :address, :price, :unit, CURRENT_TIMESTAMP)
+            ON CONFLICT(url) DO UPDATE SET title=excluded.title, address=excluded.address,
+            price=excluded.price, unit=excluded.unit, updated=excluded.updated""", row)
+    return new
+
+
+def catalog_rows(db):
+    with closing(sqlite3.connect(db)) as conn:
+        conn.row_factory = sqlite3.Row
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cian_catalog'").fetchone():
+            return []
+        return conn.execute("SELECT * FROM cian_catalog ORDER BY updated DESC, rowid DESC").fetchall()

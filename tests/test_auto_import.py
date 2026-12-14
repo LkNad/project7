@@ -58,3 +58,61 @@ def test_partial_stop_retains_first_page(tmp_path, monkeypatch):
 def test_only_cian_search(url):
     with pytest.raises(ValueError):
         importer.search_url(url)
+
+
+MOSCOW = "https://www.cian.ru/cat.php/?deal_type=sale&engine_version=2&foot_min=45&metro%5B0%5D=45&metro%5B1%5D=445&offer_type=flat&only_foot=2&region=1&source=search_string"
+RENT = "https://kaliningrad.cian.ru/cat.php?deal_type=rent&engine_version=2&min_beds=2&offer_type=flat&region=4778&type=2&source=search_string"
+
+
+def test_filtered_search_urls():
+    for url in (MOSCOW, RENT, "https://spb.cian.ru/snyat-kvartiru/"):
+        assert importer.search_url(url.replace("&", r"\&")) == url
+
+
+def test_rental_catalog(tmp_path):
+    from backend.sources import catalog_rows
+    from main.app import create_app
+
+    db = tmp_path / "markets.db"
+    tile = """<a href="/rent/flat/121/"><span>Студия, 30 м²</span>
+        <span class="address">Калининград, улица Мира, 2</span>
+        <span>3 500 ₽ за сутки</span></a>"""
+    row, = importer.parse_page(tile, RENT)
+    assert row["url"] == "https://kaliningrad.cian.ru/rent/flat/121/"
+    assert row["unit"] == "₽/сутки" and row["price"] == 3500
+    monthly = HTML.replace("/sale/", "/rent/").replace("000 ₽", "000 ₽/мес.")
+    other = HTML.replace("Москва", "Омск").replace("123456789", "111111111")
+    assert importer.refresh([HTML, monthly, other], db) == 3
+    importer.publish([("cian_rows", [row])], db, preview=True)
+    assert len(catalog_rows(db)) == 2
+    for price in (3500, 3600):
+        importer.publish([("cian_rows", [dict(row, price=price)])], db)
+    assert len(catalog_rows(db)) == 3
+    assert trends(db)[0]["count"] == 1
+    app = create_app({"TESTING": True, "DB_PATH": str(db), "AUTO_BOOTSTRAP_RUNTIME_DATASET": False})
+    html = app.test_client().get("/catalog?address=калининград").get_data(as_text=True)
+    assert "3 600 ₽/сутки" in html and "Омск" not in html
+
+
+def test_button_without_navigation(monkeypatch):
+    class ButtonPage(FakePage):
+        def get_attribute(self, attr):
+            return None
+
+        def is_enabled(self):
+            return True
+
+        def locator(self, selector):
+            return self
+
+        def evaluate_all(self, script):
+            return ["/rent/flat/121/"]
+
+        def click(self, **kwargs):
+            self.clicked = True
+
+        def wait_for_function(self, script, arg, **kwargs):
+            assert self.clicked and arg[1] == ["/rent/flat/121/"]
+
+    monkeypatch.setattr(importer.time, "sleep", lambda _: None)
+    assert importer.next_page(ButtonPage()) == ""

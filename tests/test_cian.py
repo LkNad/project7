@@ -21,7 +21,7 @@ def test_studio_and_bus():
 
 
 @pytest.mark.parametrize("bad", [
-    "captcha", HTML.replace("/sale/", "/rent/"), HTML.replace("Москва", "Омск"),
+    "captcha", HTML.replace("/sale/", "/rent/"), HTML.replace("GeoLabel", "missing"),
     HTML.replace("MainPrice", "old"), HTML.replace("/sale/", "https://example.org/sale/"),
 ])
 def test_bad_page(bad):
