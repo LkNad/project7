@@ -17,7 +17,8 @@ def run_import(pages, url, messages):
     python = Path(sys.executable)
     if python.name.lower() == "pythonw.exe":
         python = python.with_name("python.exe")
-    command = [str(python), "-u", "cian_import.py", "--auto", str(pages)]
+    options = {"Все страницы": ["--all-pages"], "По кругу": ["--continuous"]}
+    command = [str(python), "-u", "cian_import.py", *options.get(pages, ["--auto", str(pages)])]
     if url:
         command += ["--start-url", url]
     try:
@@ -87,7 +88,7 @@ def create_url_field(parent):
 def main():
     window = tk.Tk()
     window.title("CityPriceMap  /  Импорт")
-    window.geometry("650x530")
+    window.geometry("680x570")
     window.minsize(550, 480)
     frame = ttk.Frame(window, padding=22)
     frame.pack(fill="both", expand=True)
@@ -95,10 +96,11 @@ def main():
     ttk.Label(frame, text="Квартиры  ·  Продажа и аренда  ·  Сохранение после каждой страницы").pack(anchor="w")
     bar = ttk.Frame(frame)
     bar.pack(fill="x", pady=15)
-    ttk.Label(bar, text="Лимит страниц").pack(side="left")
-    pages = ttk.Combobox(bar, values=list(range(1, 11)), width=4, state="readonly")
+    ttk.Label(bar, text="Режим / лимит").pack(side="left")
+    pages = ttk.Combobox(bar, values=[*range(1, 11), "Все страницы", "По кругу"], width=15, state="readonly")
     pages.current(1)
     pages.pack(side="left", padx=8)
+    ttk.Label(frame, text="По кругу — все страницы, затем пауза 30 минут и новый обход.").pack(anchor="w")
     ttk.Label(frame, text="Ссылка на выдачу с фильтрами (пусто — вся Москва)").pack(anchor="w")
     url = create_url_field(frame)
     status = tk.StringVar(value="Готов к запуску")
@@ -125,6 +127,8 @@ def main():
                     return
                 log.configure(state="normal")
                 log.insert("end", result)
+                if int(log.index("end-1c").split(".")[0]) > 2000:
+                    log.delete("1.0", "501.0")
                 log.see("end")
                 log.configure(state="disabled")
         except Empty:

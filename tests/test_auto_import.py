@@ -132,3 +132,56 @@ def test_horizontal_daily_rent():
     row, = importer.parse_page(html, RENT)
     assert row["address"] == "Калининград, Воздушный переулок, 1"
     assert (row["price"], row["unit"], row["area"], row["rooms"]) == (2500, "₽/сутки", 40.5, 2)
+
+
+def test_repeated_pass_updates_same_listing(tmp_path, monkeypatch):
+    db = tmp_path / "offers.db"
+    pytest.importorskip("playwright.sync_api")
+    args = SimpleNamespace(auto=None, start_url=PAGE, preview=False, continuous=True)
+    pages = iter([HTML, HTML.replace("125", "230")])
+    monkeypatch.setattr(importer, "capture", lambda page: next(pages))
+    monkeypatch.setattr(importer, "next_page", lambda page, number: None)
+
+    class ScheduledPage(FakePage):
+        elapsed = 0
+
+        def is_closed(self):
+            return self.elapsed > 1800000
+
+        def wait_for_timeout(self, ms):
+            self.elapsed += ms
+
+    importer.run_cycles(ScheduledPage(), args, db)
+    latest, first = trends(db)
+    assert latest["batch"] != first["batch"]
+    assert latest["count"] == latest["updated"] == first["new"] == 1
+
+
+def test_number_then_next_button(monkeypatch):
+    playwright = pytest.importorskip("playwright.sync_api")
+    monkeypatch.setattr(importer.time, "sleep", lambda _: None)
+    with playwright.sync_playwright() as runtime:
+        try:
+            browser = runtime.chromium.launch(channel="msedge")
+        except playwright.Error:
+            pytest.skip("Edge unavailable")
+        page = browser.new_page()
+        page.set_content("""
+            <base href="https://kaliningrad.cian.ru/">
+            <a href="/rent/flat/5/">Offer</a>
+            <div data-name="Pagination">
+                <button aria-current="page">5</button>
+                <button onclick="advance(6)">6</button>
+                <button onclick="advance(7)">Дальше</button>
+            </div>
+            <script>
+                function advance(n) {
+                    document.querySelector('a').href = '/rent/flat/' + n + '/';
+                    document.querySelector('[aria-current]').textContent = n;
+                }
+            </script>
+        """)
+        for number in (5, 6):
+            assert importer.next_page(page, number) == ""
+            assert page.locator("a").get_attribute("href") == f"/rent/flat/{number + 1}/"
+        browser.close()

@@ -1,10 +1,11 @@
 """Accumulate CityPriceMap listings from Cian and local feeds."""
 import argparse
 from uuid import uuid4
+from itertools import count as sequence
 import os
 import re
 import time
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 from pathlib import Path
 import sqlite3
 
@@ -79,14 +80,53 @@ def search_url(url):
     return url
 
 
-def next_page(page):
+PAGER = ('[data-name*="pagination" i], [data-testid*="pagination" i], '
+         '[class*="pagination" i], nav[aria-label*="страниц" i], [class*="pager" i]')
+
+
+def pagination_control(page, number):
+    """Prefer the adjacent number: a forward arrow may skip an entire group."""
+    query = parse_qs(urlsplit(page.url).query)
+    current = query.get("p", query.get("page", [""]))[0]
+    pager = page.locator(PAGER).filter(visible=True)
+    if pager.count():
+        pager.last.scroll_into_view_if_needed(timeout=4000)
+        active = pager.locator('[aria-current="page"], [aria-current="true"], '
+                               '[class*="--active"], [class*="--selected"]').first
+        if active.count() and active.inner_text().strip().isdigit():
+            current = active.inner_text().strip()
+    following = int(current) + 1 if current.isdecimal() else number + 1
+    adjacent = pager.get_by_text(str(following), exact=True).filter(visible=True)
+    numbered = page.locator(
+        f'a[href*="p={following}"], a[href*="page={following}"], '
+        'button:has(~ button), button ~ button, li > button'
+    ).filter(has_text=re.compile(rf"^\s*{following}\s*$"), visible=True)
+    forward = page.locator(
+        'a[rel="next"], button, [role=button], a'
+    ).filter(has_text=re.compile(
+        r"^\s*(?:Дальше|Далее|Следующая(?: страница)?|Показать ещё|Показать еще|Загрузить ещё)\s*$",
+        re.I), visible=True)
+    arrow = page.locator('a[rel="next"], [aria-label="Следующая страница"], '
+                         '[aria-label="Дальше"], [data-testid*="pagination-next" i]').filter(visible=True)
+    for candidate in (adjacent, numbered, forward, arrow):
+        if (candidate.count() and candidate.first.is_enabled()
+                and candidate.first.get_attribute("aria-disabled") != "true"):
+            return candidate
+    return None
+
+
+def next_page(page, number=1):
     """Return a validated URL, an empty string after a JS click, or None at the end."""
-    control = page.get_by_role("link", name=re.compile(r"^(Дальше|Далее|Следующая страница)$", re.I))
+    control = page.get_by_role("link", name=re.compile(
+        r"^(Дальше|Далее|Следующая(?: страница)?)$", re.I))
     if not control.count():
-        control = page.locator('a[rel="next"], button:visible:text-is("Дальше"), '
-                               'button:visible:text-is("Далее"), [role=button]:visible:text-is("Дальше")')
-    if not control.count():
-        return None
+        control = pagination_control(page, number)
+        if control is None:
+            # Pagination may mount after the last group of lazy-loaded cards.
+            page.wait_for_timeout(2000)
+            control = pagination_control(page, number)
+            if control is None:
+                return None
     item = control.first
     href = item.get_attribute("href")
     if href and not href.startswith("#"):
@@ -102,9 +142,11 @@ def next_page(page):
     try:
         page.wait_for_function(
             "([sel, old]) => Array.from(document.querySelectorAll(sel)).some(a => !old.includes(a.pathname))",
-            arg=[OFFER, links], timeout=20000)
+            arg=[OFFER, links], timeout=60000)
     except BrowserTimeout as exc:
-        raise ValueError("После «Дальше» новые объявления не появились. Проверьте выдачу.") from exc
+        if page.locator("js-challenge-loader, form[action*=captcha]").count() or "captcha" in page.url:
+            raise ValueError("Циан запросил проверку доступа. Импорт остановлен.") from exc
+        raise TimeoutError("После перехода за минуту не появились новые объявления.") from exc
     return ""
 
 
@@ -113,13 +155,14 @@ def auto_import(page, args, db):
     target = search_url(args.start_url)
     visited, seen = set(), set()
     processed = added = mapped = 0
-    for number in range(1, args.auto + 1):
+    limit = f"/{args.auto}" if args.auto else ""
+    for number in sequence(1):
         if target and target in visited:
             print("Остановка: ссылка на страницу повторилась.")
             break
         visited.add(target)
-        print(f"Страница {number}/{args.auto} · загружаю выдачу…", flush=True)
-        response = page.goto(target, wait_until="domcontentloaded", timeout=45000) if target else None
+        print(f"Страница {number}{limit} · загружаю выдачу…", flush=True)
+        response = page.goto(target, wait_until="domcontentloaded", timeout=60000) if target else None
         if response and response.status >= 400:
             raise ValueError(f"Циан вернул HTTP {response.status}. Повторных запросов не будет.")
         html = capture(page)
@@ -136,9 +179,9 @@ def auto_import(page, args, db):
             added += print_stats(db, stats)
         if number == args.auto:
             break
-        target = next_page(page)
+        target = next_page(page, number)
         if target is None:
-            print("Достигнут конец выдачи.")
+            print("Следующая страница не найдена. Обход завершён.")
             break
     if args.preview:
         print(f"Проверка без записи: {processed} объявлений.")
@@ -163,6 +206,29 @@ def print_stats(db, stats):
     return added
 
 
+def run_cycles(page, args, db):
+    from playwright.sync_api import Error
+    for cycle in sequence(1):
+        print(f"Обход №{cycle}", flush=True)
+        try:
+            auto_import(page, args, db)
+        except Error as exc:
+            if not args.continuous or "net::ERR_TIMED_OUT" not in str(exc):
+                raise
+            print("Циан не ответил вовремя. Следующая попытка после паузы.", flush=True)
+        except TimeoutError as exc:
+            if not args.continuous:
+                raise
+            print(f"{exc} Следующая попытка после паузы.", flush=True)
+        if not args.continuous:
+            return
+        print("Пауза 30 минут. Чтобы остановить сбор, закройте окно Edge.", flush=True)
+        for _ in range(30 * 60):
+            if page.is_closed():
+                return
+            page.wait_for_timeout(1000)
+
+
 def browser_pages(auto_args=None, db=None):
     try:
         from playwright.sync_api import Error, sync_playwright
@@ -175,7 +241,12 @@ def browser_pages(auto_args=None, db=None):
             browser = runtime.chromium.launch(channel="msedge", headless=False)
             page = browser.new_page()
             if auto_args:
-                auto_import(page, auto_args, db)
+                try:
+                    run_cycles(page, auto_args, db)
+                except Error:
+                    if not page.is_closed():
+                        raise
+                    print("Остановлено. Записанные страницы сохранены.")
                 return
             page.goto(PAGE, wait_until="commit")
             while True:
@@ -220,18 +291,23 @@ def main():
     source.add_argument("--html", nargs="+", type=Path, help="Сохранённые страницы UTF-8")
     source.add_argument("--auto", type=int, nargs="?", const=2, metavar="N",
                         help="Автоматически обработать до N страниц Edge (1–10, обычно 2)")
+    source.add_argument("--all-pages", action="store_true", help="Пройти все страницы один раз")
+    source.add_argument("--continuous", action="store_true", help="Повторять обход после 30 минут отдыха")
     parser.add_argument("--start-url", default=PAGE, help="Адрес выдачи Циана для --auto")
     source.add_argument("--browser", action="store_true", help="Открыть выдачу в Microsoft Edge")
     source.add_argument("--online", action="store_true", help=f"Один запрос к {PAGE}")
     parser.add_argument("--db-path", type=Path, default=DB, help="Общая база SQLite (по умолчанию data.db)")
     parser.add_argument("--minimum", type=int, default=1, help="Минимум объектов для обновления")
     args = parser.parse_args()
-    if args.auto is not None:
-        if not 1 <= args.auto <= 10 or args.csv or args.repeat_minutes is not None or args.minimum != 1:
-            parser.error("--auto принимает 1–10 страниц, без --csv, --minimum и --repeat-minutes")
+    automatic = args.auto is not None or args.all_pages or args.continuous
+    if automatic:
+        if args.auto is not None and not 1 <= args.auto <= 10:
+            parser.error("--auto принимает 1–10 страниц")
+        if args.csv or args.repeat_minutes is not None or args.minimum != 1:
+            parser.error("Автосбор несовместим с --csv, --minimum и --repeat-minutes")
     elif args.start_url != PAGE:
-        parser.error("--start-url работает только с --auto")
-    if not any((args.csv, args.html, args.browser, args.online, args.auto)):
+        parser.error("--start-url работает только с автоматическим сбором")
+    if not any((args.csv, args.html, args.browser, args.online, automatic)):
         parser.error("Нужен хотя бы один источник")
     interval = args.repeat_minutes
     if interval is not None and (interval < 1 or args.online or args.browser or args.preview):
@@ -239,7 +315,7 @@ def main():
     db = resolve_path(args.db_path)
     while True:
         try:
-            if args.auto:
+            if automatic:
                 browser_pages(args, db)
                 return
             stats = {}
