@@ -1,0 +1,70 @@
+/* Shared interactive states across search, account, reports and map. */
+body :is(button,input,select,summary,a):focus-visible {
+    outline: 3px solid #bc8545;
+    outline-offset: 3px;
+}
+body :is(.premium-panel,.nav-link,.btn-link-map,.map-sheet-panel,.map-sheet-header,.compact-map-meta,.map-sidebar-section) {
+    border-color:var(--rule);
+}
+body :is(.nav-link,.btn-link-map,.listing-action-btn,.map-preset-chip,.scenario-option,.map-summary-chip-action,.shortlist-actions a) {
+    background:white;
+    color:var(--pine);
+    border:1px solid var(--rule);
+    box-shadow:none;
+}
+body :is(.nav-link,.btn-link-map,.map-preset-chip,.scenario-option,.map-summary-chip-action,.shortlist-actions a):hover {
+    color:var(--pine-dark);
+    border-color:#93b4a9;
+    background:var(--mist);
+}
+body :is(.scenario-option.active,.map-preset-chip.active,.nav-link.active,.btn-apply,.listing-action-btn.active) {
+    color:white;
+    background:var(--pine);
+    border-color:var(--pine);
+    box-shadow:none;
+}
+body .btn-apply:hover {background:var(--pine-dark)}
+body .btn-reset {background:var(--linen);color:var(--slate);box-shadow:none}
+body :is(.control-field input,.control-field select,.offer-picker input,.filter-group input,.filter-group select) {
+    background:white;
+    border-color:#d1dbd6;
+    color:var(--ink);
+    box-shadow:0 1px 2px #172f2410;
+}
+body :is(.section-kicker,.control-label,.map-sheet-note,.offer-guide,.map-sidebar-note-grid span,.compact-map-meta,.map-summary-chip-text) {
+    color:var(--slate);
+}
+body :is(.map-sidebar-note-grid span,.compact-map-meta,.map-summary-chip-metrics span,.map-summary-chip-metrics strong,.control-label-inline) {
+    background:#f2f4f1;
+    color:#3e534c;
+    border-color:var(--rule);
+}
+body.map-page-body .workspace-nav-floating {
+    border-radius:14px;
+    background:white;
+    border:1px solid var(--rule);
+    box-shadow:0 3px 14px #253c3314;
+}
+.map-page-body .workspace-nav-links .nav-link {border:none;color:var(--ink);font-weight:600}
+.map-page-body .map-sidebar-overview {gap:14px}
+.map-page-body .feed-nav {background:#f1f3f0;padding:4px;border-radius:10px}
+.map-page-body .feed-nav a {color:var(--slate);font-weight:600;border-radius:7px}
+.map-page-body .feed-nav a:is([aria-current],:hover) {background:var(--pine);color:white}
+.map-page-body .offer-picker,.map-page-body .map-summary-chip {border-color:var(--rule)}
+.map-page-body .offer-picker summary,.map-page-body .map-sidebar-head h3 {color:var(--ink)}
+.map-page-body .offer-row small {color:#766043}
+.map-page-body .offer-row:is(:hover,.active) {background:var(--mist);border-color:#9bbdaf}
+.map-page-body .map-view-option,.map-page-body .map-layer-toggle {background:white;border-color:var(--rule);color:var(--slate)}
+.map-page-body .map-view-option.active,.map-page-body .map-layer-toggle.active {
+    background:var(--mist);color:var(--pine-dark);border-color:#91b9ae;
+}
+.map-options {padding:12px 0;border-block:1px solid var(--rule)}
+.map-options summary,.advanced-filters summary {cursor:pointer;font-size:14px;font-weight:600;color:var(--pine)}
+.map-options > div {margin-top:10px}
+.map-page-body .map-sidebar-note-grid span {font-weight:500;font-size:12px}
+.map-page-body .map-sheet-header {background:var(--linen)}
+.map-page-body .map-sheet-close {color:var(--pine);background:white;box-shadow:none;border:1px solid var(--rule)}
+.map-page-body .map-price-pill {background:var(--pine-dark);color:#fff;border:1px solid white}
+.map-page-body .map-summary-chip-metrics strong {color:var(--pine);background:var(--mist)}
+.map-page-body .map-detail-panel {background:white}
+.map-page-body .maplibregl-popup-content {border-radius:12px;box-shadow:0 5px 25px #21372f20}

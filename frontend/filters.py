@@ -450,7 +450,7 @@ def get_filter_options(listings, districts=None):
         "presets": [
             {"value": "balanced-top", "label": "Сбалансированно"},
             {"value": "family-ready", "label": "Для семьи"},
-            {"value": "value-deals", "label": "Value"},
+            {"value": "value-deals", "label": "Цена / качество"},
             {"value": "fast-metro", "label": "Быстро до метро"},
         ],
     }
@@ -489,7 +489,7 @@ def _build_data_quality(all_listings, filtered_listings):
         "fallback_geo": fallback_geo,
         "latest_label": latest_label,
         "source_count": len({item.get("source") for item in all_listings if item.get("source")}),
-        "note": "Точные координаты используются там, где geocoder подтвердил адрес. Остальные точки помечаются как fallback.",
+        "note": "Часть координат получена из самих объявлений. Знак ≈ на карте означает, что место рассчитано приблизительно.",
     }
 
 

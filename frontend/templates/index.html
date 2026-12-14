@@ -92,20 +92,29 @@
                                 </div>
                                 <p class="offer-guide">Нажмите на число для приближения. ≈ — примерное расположение.</p>
                                 {% if results_count > map_context.listings|length %}<p class="offer-guide">Без координат · {{ results_count - map_context.listings|length }}</p>{% endif %}
+                                <details class="map-options">
+                                    <summary>Режим карты и слои</summary>
                                 <div class="map-view-switcher" role="tablist" aria-label="Режим отображения карты">
                                     <button type="button" class="map-view-option active" data-view-mode="hybrid">Смешанный</button>
                                     <button type="button" class="map-view-option" data-view-mode="districts">Районы</button>
-                                    <button type="button" class="map-view-option" data-view-mode="listings">Объекты</button>
+                                    <button type="button" class="map-view-option" data-view-mode="listings">Квартиры</button>
                                 </div>
                                 <div class="map-layer-toggles" aria-label="Слои карты">
                                     <label class="map-layer-toggle active"><input type="checkbox" data-layer-toggle="districts" checked>Районы</label>
                                     <label class="map-layer-toggle active"><input type="checkbox" data-layer-toggle="listings" checked>Объекты</label>
                                     <label class="map-layer-toggle active"><input type="checkbox" data-layer-toggle="signals" checked>Сигналы</label>
                                 </div>
+                                </details>
                                 <div class="map-sidebar-note-grid">
-                                    <span>Точные координаты: {{ data_quality.exact_geo }}</span>
-                                    <span>Примерно: {{ data_quality.fallback_geo }}</span>
-                                    <span>Обновлено: {{ data_quality.latest_label }}</span>
+                                    {% set geocoded = map_context.listings | selectattr('geocode_source', 'in', ['nominatim','yandex-http','yandex-maps']) | list | length %}
+                                    {% set supplied = map_context.listings | selectattr('geocode_source', 'in', ['source-payload','provided','cian-page']) | list | length %}
+                                    {% set estimated = map_context.listings | selectattr('approximate') | list | length %}
+                                    {% set unknown = map_context.listings|length - geocoded - supplied - estimated %}
+                                    <span>По адресу · {{ geocoded }}</span>
+                                    <span>Из источника · {{ supplied }}</span>
+                                    <span>Примерно · {{ estimated }}</span>
+                                    {% if unknown %}<span>Без уточнения · {{ unknown }}</span>{% endif %}
+                                    <span>Последнее добавление · {{ data_quality.latest_label }}</span>
                                 </div>
                                 <div class="map-preset-row">
                                     {% for preset in filter_options.presets %}
@@ -480,13 +489,13 @@
                     <div>
                         <span class="section-kicker">Качество данных</span>
                         <h3>Насколько надежна текущая выборка</h3>
-                        <p class="section-note">Показываем покрытие, тип координат и свежесть набора, чтобы рекомендации выглядели не как черный ящик.</p>
+                        <p class="section-note">Сколько квартир соответствует фильтрам и как определено их положение на карте.</p>
                     </div>
                 </div>
                 <div class="analytics-health-grid">
                     <article><span>В выборке</span><strong>{{ data_quality.filtered }}</strong><small>{{ data_quality.coverage_percent }}% от всей базы</small></article>
-                    <article><span>Точные координаты</span><strong>{{ data_quality.exact_geo }}</strong><small>Nominatim / адресный geocoder</small></article>
-                    <article><span>Примерные координаты</span><strong>{{ data_quality.fallback_geo }}</strong><small>Осторожно для детального позиционирования</small></article>
+                    <article><span>По адресу</span><strong>{{ data_quality.exact_geo }}</strong><small>Координаты от Nominatim</small></article>
+                    <article><span>Примерные координаты</span><strong>{{ data_quality.fallback_geo }}</strong><small>Проверьте адрес у источника</small></article>
                     <article><span>Обновлено</span><strong>{{ data_quality.latest_label }}</strong><small>{{ data_quality.source_count }} источников данных</small></article>
                 </div>
                 <p class="analytics-health-note">{{ data_quality.note }}</p>
@@ -826,14 +835,14 @@
                             id: 'workspace-background',
                             type: 'background',
                             paint: {
-                                'background-color': '#e6eef7'
+                                'background-color': '#f3f2eb'
                             }
                         },
                         {
                             id: 'workspace-glow',
                             type: 'background',
                             paint: {
-                                'background-color': 'rgba(237, 244, 251, 0.75)'
+                                'background-color': 'rgba(248, 248, 244, 0.54)'
                             }
                         }
                     ]
@@ -1227,17 +1236,17 @@
             });
 
             function zoneColor(tone) {
-                if (tone === 'prime') return '#3b6cff';
-                if (tone === 'strong') return '#5f88ff';
-                if (tone === 'stable') return '#88a6ea';
-                return '#b2c2da';
+                if (tone === 'prime') return '#226957';
+                if (tone === 'strong') return '#438875';
+                if (tone === 'stable') return '#79a69c';
+                return '#acc0b6';
             }
 
             function heatColor(level) {
-                if (level === 'hot') return '#2f63e0';
-                if (level === 'warm') return '#5f88ff';
-                if (level === 'steady') return '#86a6e8';
-                return '#a8bad6';
+                if (level === 'hot') return '#b26736';
+                if (level === 'warm') return '#438875';
+                if (level === 'steady') return '#78a79b';
+                return '#b2c1bb';
             }
 
             function createPoint(lon, lat, properties) {
@@ -1556,7 +1565,7 @@
                         filter: ['==', ['get', 'district'], ''],
                         maxzoom: Number(mapData.clustering.detail_zoom || 15) - 0.1,
                         paint: {
-                            'line-color': '#1f4cc7',
+                            'line-color': '#206052',
                             'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2.2, 12, 3.2, 14, 2.6],
                             'line-opacity': 0.95
                         }
@@ -1611,9 +1620,9 @@
                     filter: ['==', ['get', 'district'], ''],
                     maxzoom: Number(mapData.clustering.detail_zoom || 15) - 0.1,
                     paint: {
-                        'circle-color': 'rgba(31, 76, 199, 0.08)',
+                        'circle-color': 'rgba(32, 96, 82, 0.08)',
                         'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 18, 12, 24, 14, 18],
-                        'circle-stroke-color': '#1f4cc7',
+                        'circle-stroke-color': '#206052',
                         'circle-stroke-width': 2.2,
                         'circle-stroke-opacity': 0.92
                     }

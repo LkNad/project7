@@ -1,0 +1,12 @@
+/* Shared palette for the workspace, detail pages and rental catalog. */
+:root {
+    --ink: #1d302d;
+    --slate: #536660;
+    --pine: #10584e;
+    --pine-dark: #093e38;
+    --mist: #e6f1ed;
+    --linen: #f6f5f1;
+    --rule: #dce2dc;
+    --copper: #945328;
+    --sand: #faf0e2;
+}
