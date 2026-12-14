@@ -10,7 +10,7 @@ import sqlite3
 
 import requests
 
-from backend.cian import is_cian, OFFER, parse_page
+from backend.cian import is_cian, NoOffersError, OFFER, parse_page
 from backend.config import resolve_path
 from backend.sources import PAGE, publish, trends
 
@@ -32,8 +32,12 @@ def capture(page):
     if not is_cian(urlsplit(page.url)):
         raise ValueError("Нужна страница Циана.")
     challenge = "js-challenge-loader, form[action*=captcha]"
+    # The header links to /rent/flat/favorites/ before any results render.
     try:
-        page.locator(OFFER).first.wait_for(state="attached", timeout=20000)
+        page.wait_for_function(
+            r"""selector => Array.from(document.querySelectorAll(selector)).some(a =>
+                /^\/(sale|rent)\/flat\/\d+\/?$/.test(a.pathname))""",
+            arg=OFFER, timeout=20000)
     except BrowserTimeout as exc:
         if page.locator(challenge).count() or "captcha" in page.url:
             raise ValueError("Циан запросил проверку доступа. Импорт остановлен.") from exc
@@ -53,7 +57,15 @@ def capture(page):
     if not is_cian(urlsplit(page.url)):
         raise ValueError("Страница изменилась во время загрузки.")
     html = page.content()
-    rows = parse_page(html, page.url)
+    try:
+        rows = parse_page(html, page.url)
+    except NoOffersError as exc:
+        # The links may render before the price and address.
+        page.wait_for_timeout(2500)
+        if not is_cian(urlsplit(page.url)):
+            raise ValueError("Страница изменилась во время загрузки.") from exc
+        html = page.content()
+        rows = parse_page(html, page.url)
     print(f"Распознано: {len(rows)}. Пример: {rows[0]['title']}, {rows[0]['price']:,} {rows[0]['unit']}")
     return html
 

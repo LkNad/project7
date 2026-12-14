@@ -6,7 +6,12 @@ from bs4 import BeautifulSoup
 
 BASE = "https://www.cian.ru"
 OFFER = 'a[href*="/sale/flat/"], a[href*="/rent/flat/"]'
-CARD = 'article, [data-name="CardComponent"], [data-name="OfferCard"]'
+CARD = ('article, [data-name="CardComponent"], [data-name="OfferCard"], '
+        '[data-name="OfferCardHorizontal"], [data-testid="OfferCard"]')
+
+
+class NoOffersError(ValueError):
+    """The page has no fully rendered listings yet."""
 
 
 def text(node):
@@ -36,14 +41,17 @@ def parse_card(card, base=BASE, compact=False):
         return None
     title = " ".join(text(t) for t in card.select(
         '[data-mark="OfferTitle"], [data-mark="OfferSubtitle"], '
-        '[data-name="TitleComponent"], h2, h3'
+        '[data-name="TitleComponent"], [data-name="Features"], h2, h3'
     )) or text(card)
-    if compact:
+    features = card.select_one('[data-name="Features"]')
+    if features:
+        title = text(features)
+    elif compact:
         title = text(card)
     area = re.search(r"(\d+(?:[.,]\d+)?)\s*м[²2]", title, re.I)
     rooms = re.search(r"(\d+)\s*[-– ]?\s*(?:комн|к\.)", title, re.I)
     studio = re.search(r"студи[яи]", title, re.I)
-    price_text = text(card.select_one('[data-mark="MainPrice"], [data-name="Price"], [data-name="PriceInfo"]'))
+    price_text = text(card.select_one('[data-mark="MainPrice"], [data-name="Price"], [data-name="PriceInfo"], [data-testid="price"]'))
     if compact and not price_text:
         # Do not concatenate an adjacent house number with the price.
         price_node = card.find(string=re.compile(r"₽|руб\b", re.I))
@@ -56,7 +64,7 @@ def parse_card(card, base=BASE, compact=False):
     price = re.search(r"(\d[\d\s]*)\s*(?:₽|руб)", price_text)
     geo = [text(t) for t in card.select('[data-name="GeoLabel"]')]
     if not geo:
-        address = text(card.select_one('[data-name="Geo"], [data-name="GeoLabels"]'))
+        address = text(card.select_one('[data-name="Geo"], [data-name="GeoLabels"], [data-name="Address"]'))
         geo = [part.strip() for part in address.split(",") if part.strip()]
     if compact and not geo:
         location = card.select_one('[itemprop="address"], [data-testid*="address" i], '
@@ -104,15 +112,18 @@ def parse_page(html, base=BASE):
     if soup.select_one("js-challenge-loader, form[action*=captcha]"):
         raise ValueError("Циан запросил проверку доступа. Импорт остановлен.")
     result = {}
-    for card in soup.select(CARD):
+    cards = soup.select(CARD)
+    containers = {id(card) for card in cards}
+    for card in cards:
         if len(set(re.findall(r"/(?:sale|rent)/flat/(\d+)", str(card)))) > 1:
             continue
-        row = parse_card(card, base)
+        horizontal = card.get("data-name") == "OfferCardHorizontal" or card.get("data-testid") == "OfferCard"
+        row = parse_card(card, base, compact=horizontal)
         if row:
             result[row["url"]] = row
     # Compact rental tiles can be anchors or divs with no article wrapper.
     for anchor in soup.select(OFFER):
-        if anchor.find_parent(["article"]) or anchor.find_parent(attrs={"data-name": ["CardComponent", "OfferCard"]}):
+        if any(id(parent) in containers for parent in anchor.parents):
             continue
         for card in [anchor, *list(anchor.parents)[:6]]:
             if card.name in ("body", "html", "[document]"):
@@ -124,5 +135,5 @@ def parse_page(html, base=BASE):
                 result[row["url"]] = row
                 break
     if not result:
-        raise ValueError("Нет полных карточек квартир. Проверьте разметку и доступ.")
+        raise NoOffersError("Нет полных карточек квартир. Проверьте разметку и доступ.")
     return list(result.values())

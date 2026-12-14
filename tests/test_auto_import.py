@@ -116,3 +116,19 @@ def test_button_without_navigation(monkeypatch):
 
     monkeypatch.setattr(importer.time, "sleep", lambda _: None)
     assert importer.next_page(ButtonPage()) == ""
+
+
+def test_horizontal_daily_rent():
+    html = """
+    <a href="/rent/flat/favorites/">Избранное</a>
+    <div data-name="OfferCardHorizontal" data-testid="OfferCard">
+      <a href="/rent/flat/123/?min_beds=2"></a>
+      <h3>Уютная квартира</h3>
+      <div data-name="Features">2-комн. квартира • 40,5 м² • 2/8 этаж</div>
+      <span data-name="Address">Калининград, Воздушный переулок, 1</span>
+      <span data-testid="price">от 2 500 ₽/сут.</span>
+      <div data-name="Description">Залог 5 000 ₽</div>
+    </div>"""
+    row, = importer.parse_page(html, RENT)
+    assert row["address"] == "Калининград, Воздушный переулок, 1"
+    assert (row["price"], row["unit"], row["area"], row["rooms"]) == (2500, "₽/сутки", 40.5, 2)
