@@ -681,6 +681,8 @@ def build_map_context(listings, districts, map_mode="overall", recommendations=N
             "price": item.get("price", 0),
             "rooms": item.get("rooms", 0),
             "area": item.get("area", 0),
+            "floor": item.get("floor"),
+            "total_floors": item.get("total_floors"),
             "lat": item.get("lat"),
             "lon": item.get("lon"),
             "object_score": item.get("scores", {}).get("object_score", 0),

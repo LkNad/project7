@@ -11,6 +11,9 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/maplibre-gl.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/city.css') }}">
+    {% if page_kind == 'map' %}
+    <link rel="stylesheet" href="/static/css/map-feed.css">
+    {% endif %}
     <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
 <body class="{{ 'map-page-body' if page_kind == 'map' else 'analytics-page-body' }}">
@@ -31,6 +34,8 @@
         {% endif %}
         <div class="container map-first-container {% if page_kind == 'map' %}map-page-container{% else %}analytics-page-container{% endif %}">
             {% if page_kind == 'map' %}
+            {% include "_map_feed.html" %}
+            <script src="/static/map-feed.js"></script>
             <section class="map-workspace premium-panel">
                 <div class="workspace-canvas">
                     <div id="listings-map" class="maplibre-map" aria-label="Карта объектов и районов"></div>
@@ -93,7 +98,7 @@
                                     <span class="key-group">Группа</span>
                                     <button type="button" id="fit-city">Показать все</button>
                                 </div>
-                                <p class="offer-guide">Нажмите на число для приближения. ≈ — примерное расположение.</p>
+                                <p class="offer-guide">Нажмите на число, чтобы открыть объявления группы. ≈ — примерное расположение.</p>
                                 {% if results_count > map_context.listings|length %}<p class="offer-guide">Без координат · {{ results_count - map_context.listings|length }}</p>{% endif %}
                                 <details class="map-options">
                                     <summary>Режим карты и слои</summary>
@@ -832,7 +837,7 @@
                             type: 'raster',
                             tiles: tileUrls,
                             tileSize: 256,
-                            attribution: useLocalFallback ? 'Локальный fallback basemap' : '© OpenStreetMap contributors © CARTO'
+                            attribution: useLocalFallback ? 'Схема районов' : '© OpenStreetMap contributors © CARTO'
                         }
                     } : {},
                     layers: [
@@ -993,7 +998,10 @@
                     return;
                 }
                 if (typeof target.lon === 'number' && typeof target.lat === 'number') {
-                    map.easeTo({ center: [target.lon, target.lat], zoom: target.zoom || 14.6, duration: 700 });
+                    const open = document.body.classList.contains('results-open');
+                    const offset = window.innerWidth <= 760 ? [0, -window.innerHeight * 0.23] : [205, 0];
+                    map.easeTo({ center: [target.lon, target.lat], zoom: target.zoom || 14.6,
+                        offset: open ? offset : [0, 0], duration: 700 });
                 }
             }
 
@@ -1084,7 +1092,8 @@
                 uiState.layers.listings = true;
                 syncMapUiState();
                 setMapSheetState(false);
-                setDetailPanel(listingDetailPayload(item));
+                setDetailPanel({...listingDetailPayload(item), openDrawer: false});
+                showProperties([item]);
                 if (mapReady) {
                     popup.remove();
                     redrawMapLayers();
@@ -1158,6 +1167,56 @@
 
             const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 18, className: 'maplibre-popup-shell' });
             const markers = [];
+            let highlightedIds = new Set();
+
+            function updateHighlight() {
+                for (const marker of markers) {
+                    const el = marker.getElement();
+                    const selected = el.offerIds?.some(id => highlightedIds.has(id));
+                    el.classList.toggle('feed-selected', Boolean(selected));
+                }
+            }
+
+            const feedPanel = createMapFeed({
+                items: mapData.listings || [], escapeHtml, formatMoney,
+                inView(item) {
+                    const point = map.project([item.lon, item.lat]);
+                    const bounds = mapElement.getBoundingClientRect();
+                    const rail = document.getElementById('map-results').getBoundingClientRect();
+                    const x = point.x + bounds.left;
+                    const y = point.y + bounds.top;
+                    return inViewport(item) && (x > rail.right || y < rail.top || y > rail.bottom);
+                },
+                filters() { setMapSheetState(window.innerWidth <= 760); },
+                highlight(items) {
+                    highlightedIds = new Set(items.map(item => item.id));
+                    updateHighlight();
+                },
+                focus(item, group) {
+                    popup.remove();
+                    const narrow = window.innerWidth <= 760;
+                    map.easeTo({
+                        center: [item.lon, item.lat],
+                        zoom: group ? Math.min(map.getZoom() + 2, 18) : 16,
+                        offset: narrow ? [0, -window.innerHeight * 0.23] : [205, 0],
+                        duration: 500
+                    });
+                }
+            });
+
+            function showProperties(items, group) {
+                popup.remove();
+                setMapSheetState(false);
+                setDetailDrawerState(false);
+                feedPanel.open(items, group);
+                if (mapReady && window.innerWidth <= 760) {
+                    const target = group || items[0];
+                    const center = [target.lon, target.lat];
+                    if (map.project(center).y > window.innerHeight * 0.39) {
+                        map.easeTo({ center, offset: [0, -window.innerHeight * 0.23], duration: 350 });
+                    }
+                }
+            }
 
             function formatMoney(value) {
                 return new Intl.NumberFormat('ru-RU').format(Math.round(value || 0)) + ' ₽';
@@ -1285,7 +1344,10 @@
                     element.addEventListener('keydown', e => {
                         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
                     });
-                    element.addEventListener('click', onClick);
+                    element.addEventListener('click', event => {
+                        event.stopPropagation();
+                        onClick();
+                    });
                 }
 
                 const marker = new maplibregl.Marker({ element: element, anchor: 'center' })
@@ -1320,7 +1382,7 @@
                 const avgPrice = dataset.length ? dataset.reduce(function (sum, item) { return sum + Number(item.price || 0); }, 0) / dataset.length : 0;
                 const topListing = dataset.slice().sort(function (a, b) { return Number(b.scenario_score || 0) - Number(a.scenario_score || 0); })[0];
                 viewportListingCount.textContent = 'На экране · ' + dataset.length;
-                viewportDistrictCount.textContent = String(visibleDistricts.size || 0) + ' районов';
+                viewportDistrictCount.textContent = 'Районы · ' + visibleDistricts.size;
                 viewportAvgPrice.textContent = dataset.length ? formatShortMoney(avgPrice) : '—';
                 viewportSummaryText.textContent = topListing
                     ? topListing.district + ' / ' + topListing.title
@@ -1375,31 +1437,10 @@
                 };
             }
 
-            function clusterDetailPayload(cluster, priceRange, metroFast) {
-                return {
-                    title: cluster.topItem ? cluster.topItem.district : 'Кластер',
-                    type: 'Кластер',
-                    note: 'Срез объектов внутри текущего viewport и масштаба карты.',
-                    metrics: [
-                        { label: 'Объектов', value: String(cluster.items.length) },
-                        { label: 'Диапазон', value: priceRange },
-                        { label: 'Метро <=12', value: String(metroFast) }
-                    ],
-                    topItemsHtml: buildTopListingButtons(
-                        cluster.items.slice().sort(function (a, b) { return Number(b.scenario_score || 0) - Number(a.scenario_score || 0); })
-                    ),
-                    list: cluster.items.slice(0, 4).map(function (item) { return item.title + ' · ' + item.price_compact; }),
-                    selectedDistrict: cluster.topItem ? cluster.topItem.district : null,
-                    focusTarget: { lat: cluster.lat, lon: cluster.lon, zoom: 14.2 }
-                };
-            }
-
             function clusterListings(items, zoom) {
                 const visibleItems = items.filter(inViewport);
-                const dataset = visibleItems.length ? visibleItems : items;
-                if (viewLevel(zoom) === 'listing') {
-                    return dataset.map((item) => ({ type: 'single', lat: item.lat, lon: item.lon, items: [item], score: item.scenario_score }));
-                }
+                const dataset = visibleItems;
+                // Keep coincident apartments reachable even at maximum zoom.
                 // Form groups in screen pixels so the icons have room at every latitude.
                 const spacing = window.innerWidth <= 760 ? 56 : 68;
                 const groups = [];
@@ -1448,24 +1489,6 @@
                             <span>Инвестиции ${escapeHtml(Number(district.investment_score).toFixed(0))}</span>
                             <span>Доля ${escapeHtml(Number(district.market_share || 0).toFixed(0))}%</span>
                         </div>
-                    </div>`;
-            }
-
-            function listingPopup(listing) {
-                const reasons = (listing.recommendation_reasons || []).slice(0, 3).map((reason) => `<li>${escapeHtml(reason)}</li>`).join('');
-                return `
-                    <div class="map-popup listing-popup">
-                        <strong>${escapeHtml(listing.title)}</strong>
-                        <p>${escapeHtml(listing.address)}</p>
-                        ${listing.approximate ? '<strong>≈ Положение приблизительное</strong>' : ''}
-                        <div class="popup-price">${escapeHtml(formatMoney(listing.price))} · ${escapeHtml(listing.rooms)} комн. · ${escapeHtml(listing.area)} м²</div>
-                        <div class="popup-meta">${escapeHtml(listing.district)}${listing.metro_station ? ' · ' + escapeHtml(listing.metro_station) : ''}${listing.metro_time_min !== null ? ' · ' + escapeHtml(listing.metro_time_min) + ' мин' : ''}</div>
-                        <div class="popup-metrics">
-                            <span>${escapeHtml(mapData.scenario.label)}: ${escapeHtml(Number(listing.scenario_score).toFixed(1))}</span>
-                            <span>Рейтинг объекта ${escapeHtml(Number(listing.scores.object_score).toFixed(1))}</span>
-                            <span>${escapeHtml(listing.marker_note)}</span>
-                        </div>
-                        <ul class="popup-reasons">${reasons}</ul>
                     </div>`;
             }
 
@@ -1637,6 +1660,7 @@
                     let hoveredDistrictFeature = null;
                     const districtHoverLayer = mapData.district_geojson_source === 'file' ? 'district-polygon-fill' : 'district-zone-core';
                     map.on('mousemove', districtHoverLayer, function (event) {
+                        if (uiState.viewMode === 'listings') return;
                         const feature = event.features && event.features[0];
                         if (!feature) return;
                         if (hoveredDistrictFeature && hoveredDistrictFeature.id !== feature.id) {
@@ -1651,6 +1675,7 @@
                     });
 
                     map.on('click', districtHoverLayer, function (event) {
+                        if (uiState.viewMode === 'listings') return;
                         const feature = event.features && event.features[0];
                         if (!feature) return;
                         const district = (mapData.districts || []).find(function (item) { return item.district === feature.properties.district; });
@@ -1732,34 +1757,29 @@
                     if (cluster.type === 'cluster') {
                         const prices = cluster.items.map((item) => Number(item.price || 0)).filter(Boolean).sort((a, b) => a - b);
                         const priceRange = prices.length ? `${formatShortMoney(prices[0])}–${formatShortMoney(prices[prices.length - 1])}` : '—';
-                        const metroFast = cluster.items.filter((item) => Number(item.metro_time_min || 99) <= 12).length;
                         const html = `
                             <div class="city-house apartment-block" aria-label="Приблизить группу · ${cluster.items.length} объявлений · ${priceRange}">
                                 <span class="house-count">${cluster.items.length}</span>
                             </div>`;
-                        addHtmlMarker(cluster.lon, cluster.lat, html, 'maplibre-html-marker cluster-marker-anchor', `
-                            <div class="map-popup cluster-popup">
-                                <strong>Объявлений в группе · ${cluster.items.length}</strong>
-                                <p>Средняя цена ${formatMoney(cluster.avgPrice)} · диапазон ${priceRange}. По рейтингу лидирует ${cluster.topItem ? escapeHtml(cluster.topItem.title) : '—'}.</p>
-                                <div class="popup-metrics"><span>Сценарий ${Number(cluster.score).toFixed(1)}</span><span>Быстрое метро: ${metroFast}</span><span>Средний срез</span></div>
-                            </div>`, function () {
-                            setDetailPanel(clusterDetailPayload(cluster, priceRange, metroFast));
-                            map.easeTo({ center: [cluster.lon, cluster.lat], zoom: Math.min(zoom + 2, detailZoom), duration: 700 });
-                        });
+                        const marker = addHtmlMarker(cluster.lon, cluster.lat, html,
+                            'maplibre-html-marker cluster-marker-anchor', null,
+                            () => showProperties(cluster.items, cluster));
+                        marker.getElement().offerIds = cluster.items.map(item => item.id);
                         return;
                     }
                     const listing = cluster.items[0];
-                    const active = uiState.activeOffer === listing.id;
+                    const active = highlightedIds.has(listing.id);
                     const compact = zoom < detailZoom && !active;
                     const showPrice = active || zoom >= Number(mapData.clustering.price_marker_zoom || 14);
                     const html = compact || !showPrice
                         ? `<div class="city-house villa" aria-label="Квартира · ${listing.approximate ? 'примерное место · ' : ''}${escapeHtml(listing.price_compact)} · ${escapeHtml(listing.address)}"><span>${formatShortMoney(listing.price).replace(' ₽', '')}</span>${listing.approximate ? '<sup>≈</sup>' : ''}</div>`
                         : `<div class="map-price-pill tone-${listing.marker_tone}"><span class="pill-price">${listing.price_compact}</span><span class="pill-mini-badge">${listing.approximate ? '≈ ' : ''}${listing.rooms ? listing.rooms + 'к' : 'Ст.'}</span></div>`;
-                    const popupHtml = listingPopup(listing) + `<div class="map-popup map-popup-meta-strip"><div class="popup-metrics"><span>доверие ${listing.source_trust_score || 60}</span><span>${listing.freshness_label || 'без даты'}</span>${listing.duplicate_count > 1 ? `<span>дублей ${listing.duplicate_count}</span>` : ''}</div></div>`;
-                    addHtmlMarker(listing.lon, listing.lat, html, 'maplibre-html-marker listing-marker-anchor' + (active ? ' is-selected' : ''), popupHtml, function () {
-                        selectOffer(listing);
-                    });
+                    const marker = addHtmlMarker(listing.lon, listing.lat, html,
+                        'maplibre-html-marker listing-marker-anchor', null,
+                        () => showProperties([listing]));
+                    marker.getElement().offerIds = [listing.id];
                 });
+                updateHighlight();
             }
 
             function redrawMapLayers() {
@@ -1828,7 +1848,7 @@
                     }
                     redrawMapLayers();
                     if (!mapReady && mapData.selected_listing) {
-                        setDetailPanel(listingDetailPayload(mapData.selected_listing));
+                        showProperties([mapData.selected_listing]);
                         focusMapTarget({ lat: mapData.selected_listing.lat, lon: mapData.selected_listing.lon, zoom: 15.1 });
                     } else if (!mapReady && mapData.selected_district) {
                         const initialPayload = districtDetailPayload(mapData.selected_district);

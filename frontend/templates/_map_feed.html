@@ -1,0 +1,29 @@
+<button type="button" class="open-results" id="open-results">Объявления</button>
+<aside id="map-results" aria-label="Объявления на карте" hidden>
+    <div class="results-head">
+        <button type="button" id="feed-return" hidden>← Все объявления</button>
+        <div class="results-line">
+            <h2 id="feed-heading" aria-live="polite"></h2>
+            <button type="button" id="feed-close" aria-label="Закрыть список">×</button>
+        </div>
+        <div id="feed-info"></div>
+        <input type="search" id="feed-search" aria-label="Поиск по списку" placeholder="Улица, район или метро">
+        <div class="results-line results-controls">
+            <select id="feed-sort" aria-label="Сортировка объявлений">
+                <option value="photo">Сначала с фото</option>
+                <option value="cheap">Сначала дешевле</option>
+                <option value="large">По площади</option>
+                <option value="best">По рейтингу</option>
+            </select>
+            <button type="button" id="feed-zoom">Приблизить</button>
+            <button type="button" id="feed-area">В этой зоне</button>
+            <button type="button" id="feed-filter">Фильтры</button>
+        </div>
+    </div>
+    <div id="feed-cards"></div>
+</aside>
+<dialog id="map-photo">
+    <form method="dialog"><button aria-label="Закрыть фото">×</button></form>
+    <img alt="">
+    <p></p>
+</dialog>

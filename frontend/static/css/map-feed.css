@@ -1,0 +1,96 @@
+/* Shared by the desktop rail and the mobile bottom sheet. */
+#map-results[hidden], #map-results [hidden], .open-results[hidden],
+.results-open .open-results, .results-open .map-controls-overlay,
+.results-open .map-sheet-toggle, .map-sheet-open .open-results {display:none!important}
+#map-results {
+    position:fixed; z-index:23; inset:76px auto 12px 12px;
+    width:min(400px, 43vw); display:flex; flex-direction:column;
+    color:var(--ink); background:white; border:1px solid var(--rule);
+    border-radius:18px; box-shadow:0 6px 26px #152b2524; overflow:hidden;
+    font:14px/1.45 Inter,"Segoe UI",sans-serif;
+}
+#map-results button,.open-results,#map-photo button {
+    border:0; cursor:pointer; font-weight:600; color:var(--pine);
+    background:var(--mist); border-radius:10px; padding:9px 13px;
+}
+.open-results {position:fixed; top:82px; left:15px; z-index:22; font-size:14px}
+@media(min-width:761px) {
+    .map-page-body:not(.results-open) .map-controls-overlay .map-sheet-panel {padding-top:52px}
+    .map-page-body .workspace-nav-floating {left:12px; top:12px}
+}
+.results-head {padding:17px 18px 14px;border-bottom:1px solid var(--rule)}
+.results-line {display:flex;align-items:center;justify-content:space-between;gap:7px}
+.results-line h2 {font-size:21px;font-weight:700;letter-spacing:-.6px}
+#feed-info {font-size:13px;color:var(--slate);margin:2px 0 14px}
+#map-results #feed-close,#map-photo button {
+    font:24px/1 Arial,sans-serif; padding:0; width:32px;height:32px;
+    color:var(--ink);background:#f2f4f2;border-radius:50%;
+}
+#map-results #feed-return {padding:0;background:none;margin-bottom:8px;font-size:13px}
+#map-results .results-controls button,.results-controls select {height:37px;font-size:13px;padding:0 10px}
+.results-controls select {flex:1;min-width:0;background:white;box-shadow:none;border:1px solid #d5ded9;color:var(--ink);border-radius:8px}
+#map-results #feed-filter,.open-results {background:var(--pine);color:white}
+#feed-cards {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#baccc5 transparent}
+#feed-cards article {
+    padding:17px 18px; border-bottom:1px solid var(--rule); display:grid;
+    grid-template-columns:124px minmax(0,1fr); gap:12px; align-items:start;
+}
+#feed-cards article:hover,#feed-cards .focused {background:#f5faf7}
+#feed-cards .feed-picture {display:block;width:100%;height:124px;padding:0;overflow:hidden;background:var(--linen);cursor:zoom-in}
+.feed-picture img {width:100%;height:100%;object-fit:cover;transition:transform .2s}
+.feed-picture:hover img {transform:scale(1.05)}
+.one-offer #feed-cards .feed-picture {height:210px;grid-column:1/-1}
+.feed-copy:first-child,.one-offer .feed-copy,#feed-cards footer {grid-column:1/-1}
+.feed-copy {display:grid;gap:4px;overflow-wrap:anywhere}
+#feed-cards a {text-decoration:none}
+#feed-cards a:hover,#feed-cards footer button:hover {text-decoration:underline}
+.feed-price {color:var(--ink);font-size:19px;font-weight:750;line-height:1.2;letter-spacing:-.5px}
+.feed-copy strong {font-size:13px;font-weight:600}
+.feed-copy p,.feed-copy small {color:var(--slate);font-size:12px}
+.feed-copy .approx-note {color:var(--copper)}
+#feed-cards footer {display:flex;gap:16px;align-items:center;font-size:13px;font-weight:600;color:var(--pine)}
+#feed-cards footer a:first-child {background:var(--mist);padding:7px 12px;border-radius:8px}
+#feed-cards footer a:last-child:not(:first-child) {margin-left:auto}
+#feed-cards footer button {padding:6px 0;background:none}
+#feed-more {display:block;margin:16px auto}
+#map-photo {margin:auto;padding:12px;border:none;border-radius:15px;max-width:92vw;color:var(--ink)}
+#map-photo::backdrop {background:#0d211dbe}
+#map-photo form {position:absolute;top:18px;right:18px}
+#map-photo img {object-fit:contain;max-height:76dvh;max-width:88vw;margin:auto;border-radius:10px}
+#map-photo p {padding:12px 0 0;max-width:78ch}
+.map-page-body .feed-selected {z-index:9}
+.map-page-body .feed-selected :is(.city-house,.map-price-pill) {
+    background:#933c1c; color:white; border-color:white;
+    box-shadow:0 0 0 4px #c7703d50,0 3px 8px #18312840;
+}
+.feed-selected .city-house.villa::before,.feed-selected .city-house.villa sup {color:white}
+.map-page-body .map-summary-chip-text {display:none}
+.map-page-body .map-summary-chip-shell {display:flex;align-items:center;gap:6px}
+@media(max-width:760px) {
+    #map-results {inset:auto 0 0;width:100%;height:49dvh;box-shadow:0 -4px 22px #193d3521;border-radius:20px 20px 0 0}
+    .results-head {padding:10px 15px}
+    .results-line h2 {font-size:18px}
+    #feed-info {margin:0 0 8px}
+    #map-results #feed-return {margin-bottom:3px}
+    #feed-cards article {grid-template-columns:105px minmax(0,1fr);padding:14px}
+    #feed-cards .feed-picture {height:110px}
+    .one-offer #feed-cards .feed-picture {grid-column:auto;height:125px}
+    .one-offer .feed-picture + .feed-copy {grid-column:auto}
+    #feed-cards footer {gap:12px}
+    .open-results {left:auto;top:auto;bottom:35px;right:56px;min-height:42px}
+    body.map-page-body .map-sheet-toggle {min-width:0;width:auto;padding:0 11px;font-size:13px}
+    .results-open .maplibregl-ctrl-bottom-right {bottom:49dvh}
+    .results-open .map-summary-chip {display:none}
+}
+@media(max-width:365px) {
+    #map-results .results-controls button,.results-controls select {font-size:12px;padding:0 6px}
+    .open-results {font-size:12px;padding:0 8px}
+}
+
+#feed-search {width:100%;height:38px;margin:0 0 10px;padding:0 11px;background:#f6f7f5;border:1px solid var(--rule);border-radius:8px;box-shadow:none;font-size:14px}
+#feed-cards:empty::after {display:block;content:"Измените запрос или вернитесь ко всем объявлениям.";padding:20px;color:var(--slate)}
+@media(max-width:760px) {
+    #map-results:not(.one-offer) {height:55dvh}
+    .results-open .maplibregl-ctrl-bottom-right {bottom:55dvh}
+    #feed-search {height:33px;margin-bottom:6px}
+}
