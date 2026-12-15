@@ -133,13 +133,19 @@ def test_data_quality_page_renders_metrics(demo_db_path):
 def test_market_location_on_map(populated_db_path):
     app = create_app({"TESTING": True, "DB_PATH": str(populated_db_path)})
     client = app.test_client()
-    page = client.get("/map", query_string={"location": "КОМСОМОЛЬСКИЙ 21"})
-    html = page.get_data(as_text=True)
-    assert "Москва, Комсомольский проспект, 21" in html
-    assert "Москва, проспект Мира, 12" not in html
-    assert "Москва, проспект Мира, 12" in client.get(
-        "/map", query_string={"location": "комсомольский", "action": "reset_filters"}
-    ).get_data(as_text=True)
+    def addresses(**filters):
+        import json
+        html = client.get("/map", query_string=filters).get_data(as_text=True)
+        data, _ = json.JSONDecoder().raw_decode(html.split("const mapData = ", 1)[1])
+        with client.session_transaction() as state:
+            headers = {"X-CSRF-Token": state["_csrf_token"]}
+        page = client.post("/map/cards", headers=headers, json={"token": data["token"]}).get_json()
+        return {row["address"] for row in page["items"]}
+
+    filtered = addresses(location="КОМСОМОЛЬСКИЙ 21")
+    assert "Москва, Комсомольский проспект, 21" in filtered
+    assert "Москва, проспект Мира, 12" not in filtered
+    assert "Москва, проспект Мира, 12" in addresses(location="комсомольский", action="reset_filters")
 
 
 def test_catalog_loads_cards_in_bounded_batches(demo_db_path):

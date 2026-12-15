@@ -688,7 +688,7 @@
     <script src="{{ url_for('static', filename='vendor/maplibre-gl.js') }}"></script>
         <script>
         (function () {
-            const mapData = {{ map_context|compact_json }};
+            const mapData = {{ map_payload|compact_json }};
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             const mapElement = document.getElementById('listings-map');
             if (!mapElement || typeof maplibregl === 'undefined') {
@@ -991,11 +991,13 @@
             }
 
             if (detailTopList) {
-                detailTopList.addEventListener('click', function (event) {
+                detailTopList.addEventListener('click', async function (event) {
                     const button = event.target.closest('.map-context-list-button');
                     if (!button) return;
-                    const target = mapData.listings.find(x => x.id === Number(button.dataset.listingId));
-                    if (target) { selectOffer(target); return; }
+                    try {
+                        const result = await mapRequest('cards', {ids: [Number(button.dataset.listingId)]});
+                        if (result.items.length) { selectOffer(result.items[0]); return; }
+                    } catch { /* Still allow navigation using the link coordinates. */ }
                     const lat = Number(button.dataset.focusLat);
                     const lon = Number(button.dataset.focusLon);
                     const zoom = Number(button.dataset.focusZoom || 15.1);
@@ -1027,7 +1029,7 @@
 
             debugMap('bootstrap', {
                 hasMapData: Boolean(mapData && mapData.has_map_data),
-                listings: Array.isArray(mapData && mapData.listings) ? mapData.listings.length : 0,
+                listings: mapData.stats.listing_count,
                 districts: Array.isArray(mapData && mapData.districts) ? mapData.districts.length : 0,
                 containerWidth: mapElement.clientWidth,
                 containerHeight: mapElement.clientHeight,
@@ -1051,6 +1053,17 @@
             const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 18, className: 'maplibre-popup-shell' });
             const markers = [];
             let highlightedIds = new Set();
+            let selectedHome = null;
+
+            async function mapRequest(kind, options, signal) {
+                const response = await fetch('/map/' + kind, {
+                    method: 'POST', signal,
+                    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+                    body: JSON.stringify({token: mapData.token, ...options})
+                });
+                if (!response.ok) throw new Error(response.status);
+                return response.json();
+            }
 
             function updateHighlight() {
                 for (const marker of markers) {
@@ -1061,30 +1074,31 @@
                         // A group centroid can be several streets away from the selected home.
                         const group = marker.cluster;
                         const home = selected && highlightedIds.size === 1
-                            ? group.items.find(item => highlightedIds.has(item.id)) : null;
+                            ? selectedHome : null;
                         marker.setLngLat([home?.lon ?? group.lon, home?.lat ?? group.lat]);
                         el.querySelector('.house-count').textContent = home
-                            ? (home.approximate ? '≈ ' : '') + formatShortMoney(home.price) + ' · +' + (group.items.length - 1)
-                            : group.items.length;
+                            ? (home.approximate ? '≈ ' : '') + formatShortMoney(home.price) + ' · +' + (group.ids.length - 1)
+                            : group.ids.length;
                     }
                 }
             }
 
             const feedPanel = createMapFeed({
-                items: mapData.listings || [], escapeHtml, formatMoney,
-                inView(items) {
-                    const bounds = mapElement.getBoundingClientRect();
+                total: mapData.stats.listing_count, escapeHtml, formatMoney,
+                requestCards: (options, signal) => mapRequest('cards', options, signal),
+                inView() {
                     const rail = document.getElementById('map-results').getBoundingClientRect();
-                    return visibleListings(items).filter(item => {
-                        const point = map.project([item.lon, item.lat]);
-                        const x = point.x + bounds.left;
-                        const y = point.y + bounds.top;
-                        return x > rail.right || y < rail.top || y > rail.bottom;
-                    });
+                    const bounds = mapElement.getBoundingClientRect();
+                    const mobile = window.innerWidth <= 760;
+                    const sw = map.unproject([mobile ? 0 : rail.right - bounds.left,
+                        mobile ? rail.top - bounds.top : bounds.height]);
+                    const ne = map.unproject([bounds.width, 0]);
+                    return [sw.lng, sw.lat, ne.lng, ne.lat];
                 },
                 filters() { setMapSheetState(window.innerWidth <= 760); },
-                highlight(items) {
-                    highlightedIds = new Set(items.map(item => item.id));
+                highlight(items, ids) {
+                    selectedHome = items.length === 1 ? items[0] : null;
+                    highlightedIds = new Set(ids || items.map(item => item.id));
                     updateHighlight();
                 },
                 focus(item, group) {
@@ -1267,25 +1281,12 @@
                 return 'listing';
             }
 
-            function visibleListings(items) {
-                const viewport = map.getBounds();
-                return items.filter(item => viewport.contains([item.lon, item.lat]));
-            }
-
-            function updateViewportSummary(dataset) {
-                if (!viewportListingCount || !viewportDistrictCount || !viewportAvgPrice || !viewportSummaryText) {
-                    return;
-                }
-                const visibleDistricts = new Set(dataset.map(function (item) { return item.district; }).filter(Boolean));
-                const avgPrice = dataset.length ? dataset.reduce(function (sum, item) { return sum + Number(item.price || 0); }, 0) / dataset.length : 0;
-                const topListing = dataset.reduce((best, item) =>
-                    !best || item.scenario_score > best.scenario_score ? item : best, null);
-                viewportListingCount.textContent = 'На экране · ' + dataset.length;
-                viewportDistrictCount.textContent = 'Районы · ' + visibleDistricts.size;
-                viewportAvgPrice.textContent = dataset.length ? formatShortMoney(avgPrice) : '—';
-                viewportSummaryText.textContent = topListing
-                    ? topListing.district + ' / ' + topListing.title
-                    : 'В этой части карты нет объектов.';
+            function updateViewportSummary(data) {
+                viewportListingCount.onclick = null;
+                viewportListingCount.textContent = 'В границах карты · ' + data.count;
+                viewportDistrictCount.textContent = 'Районы · ' + data.districts;
+                viewportAvgPrice.textContent = data.count ? formatShortMoney(data.average) : '—';
+                viewportSummaryText.textContent = data.top || 'В этой части карты нет объектов.';
             }
 
             function districtDetailPayload(district) {
@@ -1334,44 +1335,6 @@
                     selectedDistrict: listing.district,
                     focusTarget: { lat: listing.lat, lon: listing.lon, zoom: 15.2 }
                 };
-            }
-
-            function clusterListings(dataset) {
-                // Keep coincident apartments reachable even at maximum zoom.
-                // Form groups in screen pixels so the icons have room at every latitude.
-                const spacing = window.innerWidth <= 760 ? 56 : 68;
-                const groups = [];
-                for (const item of dataset) {
-                    const point = map.project([item.lon, item.lat]);
-                    const group = { x: point.x, y: point.y, items: [item] };
-                    // Recheck the new center after every merge to avoid overlapping houses.
-                    while (true) {
-                        const index = groups.findIndex(g => {
-                            const singles = Number(g.items.length === 1) + Number(group.items.length === 1);
-                            return Math.abs(g.x - group.x) < spacing + 15 * singles
-                                && Math.abs(g.y - group.y) < 38;
-                        });
-                        if (index < 0) break;
-                        const nearby = groups.splice(index, 1)[0];
-                        const weight = nearby.items.length / (group.items.length + nearby.items.length);
-                        group.x += (nearby.x - group.x) * weight;
-                        group.y += (nearby.y - group.y) * weight;
-                        group.items.push(...nearby.items);
-                    }
-                    groups.push(group);
-                }
-                return groups.map(({items: group}) => {
-                    if (group.length === 1) {
-                        const item = group[0];
-                        return { type: 'single', lat: item.lat, lon: item.lon, items: group, score: item.scenario_score };
-                    }
-                    const lat = group.reduce((sum, item) => sum + item.lat, 0) / group.length;
-                    const lon = group.reduce((sum, item) => sum + item.lon, 0) / group.length;
-                    const avgPrice = group.reduce((sum, item) => sum + (item.price || 0), 0) / group.length;
-                    const topScore = Math.max.apply(null, group.map((item) => Number(item.scenario_score || 0)));
-                    const topItem = group.slice().sort((a, b) => Number(b.scenario_score || 0) - Number(a.scenario_score || 0))[0];
-                    return { type: 'cluster', lat, lon, items: group, avgPrice, topItem, score: topScore };
-                });
             }
 
             function districtPopup(district) {
@@ -1643,26 +1606,25 @@
                 });
             }
 
-            function renderListings(dataset) {
+            function renderListings(clusters) {
                 const zoom = map.getZoom();
                 const detailZoom = Number(mapData.clustering.detail_zoom || 15);
                 const level = viewLevel(zoom);
                 if (!uiState.layers.listings) return;
                 if (level === 'district') return;
-                const clusters = clusterListings(dataset);
+
                 clusters.forEach((cluster) => {
                     if (cluster.type === 'cluster') {
-                        const prices = cluster.items.map((item) => Number(item.price || 0)).filter(Boolean).sort((a, b) => a - b);
-                        const priceRange = prices.length ? `${formatShortMoney(prices[0])}–${formatShortMoney(prices[prices.length - 1])}` : '—';
+                        const priceRange = formatShortMoney(cluster.low) + '–' + formatShortMoney(cluster.high);
                         const html = `
-                            <div class="city-house apartment-block" aria-label="Открыть группу · ${cluster.items.length} объявлений · ${priceRange}">
-                                <span class="house-count">${cluster.items.length}</span>
+                            <div class="city-house apartment-block" aria-label="Открыть группу · ${cluster.ids.length} объявлений · ${priceRange}">
+                                <span class="house-count">${cluster.ids.length}</span>
                             </div>`;
                         const marker = addHtmlMarker(cluster.lon, cluster.lat, html,
                             'maplibre-html-marker cluster-marker-anchor', null,
-                            () => showProperties(cluster.items, cluster));
+                            () => showProperties([], cluster));
                         marker.cluster = cluster;
-                        marker.getElement().offerIds = cluster.items.map(item => item.id);
+                        marker.getElement().offerIds = cluster.ids;
                         return;
                     }
                     const listing = cluster.items[0];
@@ -1680,13 +1642,34 @@
                 updateHighlight();
             }
 
+            let viewportTimer, viewportRequest, lastView;
             function redrawMapLayers() {
-                clearMarkers();
-                renderDistricts();
-                const dataset = visibleListings(mapData.listings || []);
-                renderListings(dataset);
-                renderSignalCues();
-                updateViewportSummary(dataset);
+                clearTimeout(viewportTimer);
+                viewportRequest?.abort();
+                viewportTimer = setTimeout(async () => {
+                    const box = map.getBounds();
+                    const options = {bounds: [box.getWest(), box.getSouth(), box.getEast(), box.getNorth()],
+                        zoom: map.getZoom(), mobile: window.innerWidth <= 760};
+                    const key = JSON.stringify(options);
+                    const controller = new AbortController();
+                    viewportRequest = controller;
+                    try {
+                        const data = lastView?.key === key ? lastView.data :
+                            await mapRequest('viewport', options, controller.signal);
+                        if (controller.signal.aborted) return;
+                        lastView = {key, data};
+                        clearMarkers();
+                        renderDistricts();
+                        renderListings(data.markers);
+                        renderSignalCues();
+                        updateViewportSummary(data);
+                    } catch (error) {
+                        if (controller.signal.aborted) return;
+                        viewportListingCount.textContent = 'Обновить карту';
+                        viewportListingCount.onclick = redrawMapLayers;
+                        console.error(error);
+                    }
+                }, 90);
             }
 
             function getViewportPadding() {
@@ -1710,14 +1693,12 @@
                 popup.remove();
                 setMapSheetState(false);
                 setDetailDrawerState(false);
-                const items = mapData.listings || [];
-                if (!items.length) return applyInitialViewport();
+                if (!mapData.full_bounds) return applyInitialViewport();
                 uiState.activeOffer = null;
                 uiState.viewMode = 'listings';
                 uiState.layers.listings = true;
                 syncMapUiState();
-                const bounds = new maplibregl.LngLatBounds();
-                items.forEach(item => bounds.extend([item.lon, item.lat]));
+                const bounds = mapData.full_bounds;
                 const mobile = window.innerWidth <= 760;
                 map.fitBounds(bounds, {
                     padding: mobile ? {top: 135, bottom: 105, left: 30, right: 30}

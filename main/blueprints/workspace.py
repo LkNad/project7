@@ -7,6 +7,7 @@ from backend.sources import catalog_rows, trends
 from flask import Blueprint, current_app, make_response, render_template, request
 
 from frontend.filters import build_district_detail_context, build_listing_detail_context, build_page_context
+from main.map_index import prepare_map, map_query
 from main.web import apply_saved_state, get_or_create_visitor_id, load_data_quality, load_saved_lists, load_user_weights, set_visitor_cookie
 
 
@@ -18,16 +19,8 @@ def compact_json(data):
     return htmlsafe_json_dumps(data, ensure_ascii=False, separators=(",", ":"))
 
 
-def _prepare_browser_data(context, page_kind):
+def _prepare_browser_data(context):
     points = context["map_context"]["listings"]
-    if page_kind == "map":
-        fields = ("id title address district price rooms area floor total_floors lat lon "
-                  "metro_station metro_time_min image_url url price_per_m2 approximate "
-                  "price_compact scenario_score marker_tone freshness_label source_label "
-                  "source_trust_score geo_precision_note").split()
-        context["map_context"]["listings"] = [{k: p.get(k) for k in fields} for p in points]
-        return
-
     by_id = {p["id"]: p for p in points}
     index = []
     for rank, item in enumerate(context["listings"], 1):
@@ -39,6 +32,16 @@ def _prepare_browser_data(context, page_kind):
                    confidence_score=point.get("confidence_score", "—"), marker_note=point.get("marker_note"))
         index.append(row)
     context["market_index"] = index
+
+
+@workspace_bp.post("/map/viewport")
+def map_viewport():
+    return map_query("viewport")
+
+
+@workspace_bp.post("/map/cards")
+def map_cards():
+    return map_query("cards")
 
 
 @workspace_bp.get("/market/cards")
@@ -57,7 +60,10 @@ def _render_workspace(template_name, page_kind):
     db_path = current_app.config.get("DB_PATH")
     user_weights = load_user_weights(db_path)
     context = build_page_context(form=form, db_path=db_path, user_weights=user_weights, page_kind=page_kind)
-    _prepare_browser_data(context, page_kind)
+    if page_kind == "map":
+        prepare_map(context, form)
+    else:
+        _prepare_browser_data(context)
     visitor_id = get_or_create_visitor_id()
     context = apply_saved_state(context, load_saved_lists(db_path, visitor_id))
     context["data_quality_report"] = load_data_quality(db_path)

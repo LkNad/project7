@@ -1,26 +1,21 @@
 // Keep the selected group intact while the map moves or changes zoom.
-function createMapFeed({items, escapeHtml, formatMoney, focus, filters, highlight, inView}) {
+function createMapFeed({total, requestCards, escapeHtml, formatMoney, focus, filters, highlight, inView}) {
     const byId = id => document.getElementById(id);
     const panel = byId('map-results');
     const cards = byId('feed-cards');
     const sort = byId('feed-sort');
     const search = byId('feed-search');
     const area = byId('feed-area');
-    const normalize = value => value.toLowerCase().replaceAll('ё', 'е');
+
     const zoom = byId('feed-zoom');
     const back = byId('feed-return');
     const dialog = byId('map-photo');
     const mobile = matchMedia('(max-width: 760px)');
+    const items = null; // No explicit selection means the entire filtered catalog.
     let selection = items;
     let selectedGroup = null;
     let visible = [];
-    let limit = 12;
-    const orders = {
-        photo: (a, b) => Number(Boolean(b.image_url)) - Number(Boolean(a.image_url)) || b.scenario_score - a.scenario_score,
-        cheap: (a, b) => a.price - b.price,
-        large: (a, b) => b.area - a.area,
-        best: (a, b) => b.scenario_score - a.scenario_score
-    };
+    let pending, timer;
     function safeLink(value) {
         try {
             const url = new URL(value);
@@ -49,27 +44,46 @@ function createMapFeed({items, escapeHtml, formatMoney, focus, filters, highligh
             </footer>
         </article>`;
     }
-    function render() {
-        const words = normalize(search.value).trim().split(/\s+/);
-        visible = selection.filter(item => {
-            const text = normalize([item.address, item.district, item.metro_station].join(' '));
-            return words.every(word => text.includes(word));
-        }).sort(orders[sort.value]);
-        if (!panel.classList.contains('one-offer')) {
-            byId('feed-info').textContent = visible.length ?
-                'Объявлений: ' + visible.length + ' · от ' + formatMoney(Math.min(...visible.map(item => item.price))) :
-                'Нет совпадений';
+    async function render(append = false) {
+        clearTimeout(timer);
+        pending?.abort();
+        const controller = new AbortController();
+        pending = controller;
+        byId('feed-more')?.remove();
+        if (!append) {
+            cards.replaceChildren();
+            visible = [];
         }
-        cards.innerHTML = visible.slice(0, limit).map(card).join('') +
-            (visible.length > limit ? '<button id="feed-more">Показать ещё</button>' : '');
+        try {
+            if (panel.classList.contains('one-offer')) {
+                visible = selection;
+                cards.innerHTML = card(selection[0]);
+                return;
+            }
+            const scope = selectedGroup?.area ? {bounds: selectedGroup.bounds} :
+                selectedGroup ? {ids: selectedGroup.ids} : {};
+            const result = await requestCards({...scope, query: search.value, sort: sort.value,
+                offset: visible.length}, controller.signal);
+            if (controller.signal.aborted) return;
+            visible.push(...result.items);
+            byId('feed-info').textContent = result.count ?
+                'Объявлений: ' + result.count + ' · от ' + formatMoney(result.low) : 'Нет совпадений';
+            cards.insertAdjacentHTML('beforeend', result.items.map(card).join('') +
+                (visible.length < result.count ? '<button id="feed-more">Показать ещё</button>' : ''));
+        } catch (error) {
+            if (!controller.signal.aborted) {
+                byId('feed-info').textContent = 'Не удалось загрузить объявления';
+                cards.insertAdjacentHTML('beforeend', '<button id="feed-more">Повторить</button>');
+            }
+        }
     }
     function open(rows, group = null) {
-        if (!rows.length && !items.length) return;
+        if (!total) return;
         selection = rows;
         selectedGroup = group;
-        limit = 12;
+        byId("feed-info").textContent = "Загрузка…";
         const all = rows === items;
-        const single = !all && rows.length === 1 && !group?.area;
+        const single = !all && !group && rows.length === 1;
         panel.hidden = false;
         document.body.classList.add('results-open');
         panel.classList.toggle('one-offer', single);
@@ -84,32 +98,35 @@ function createMapFeed({items, escapeHtml, formatMoney, focus, filters, highligh
         if (single) byId('feed-info').textContent = formatMoney(rows[0].price_per_m2) + '/м²';
         render();
         cards.scrollTop = 0;
-        highlight(all || group?.area ? [] : rows);
+        highlight(rows || [], group?.ids);
     }
     function close() {
+        pending?.abort();
+        clearTimeout(timer);
         panel.hidden = true;
         document.body.classList.remove('results-open');
         highlight([]);
     }
-    search.oninput = () => { limit = 12; render(); cards.scrollTop = 0; };
-    area.onclick = () => open(inView(items), { area: true });
-    sort.onchange = () => { limit = 12; render(); cards.scrollTop = 0; };
+    search.oninput = () => {
+        pending?.abort();
+        clearTimeout(timer);
+        timer = setTimeout(() => render(), 200);
+        cards.scrollTop = 0;
+    };
+    area.onclick = () => open([], {area: true, bounds: inView()});
+    sort.onchange = () => { render(); cards.scrollTop = 0; };
     zoom.onclick = () => focus(selectedGroup || selection[0], Boolean(selectedGroup));
     back.onclick = () => open(items);
     byId('feed-close').onclick = close;
     byId('feed-filter').onclick = () => { close(); filters(); };
     byId('open-results').onclick = () => open(items);
-    byId('open-results').hidden = !items.length;
+    byId('open-results').hidden = !total;
     cards.addEventListener('error', event => {
         if (event.target.tagName === 'IMG') event.target.closest('button')?.remove();
     }, true);
     cards.onclick = event => {
         if (event.target.id === 'feed-more') {
-            const start = limit;
-            limit += 12;
-            event.target.remove();
-            cards.insertAdjacentHTML('beforeend', visible.slice(start, limit).map(card).join(''));
-            if (limit < visible.length) cards.append(event.target);
+            render(true);
             return;
         }
         const row = event.target.closest('article');
@@ -132,6 +149,6 @@ function createMapFeed({items, escapeHtml, formatMoney, focus, filters, highligh
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !panel.hidden && !dialog.open) close();
     });
-    if (!mobile.matches && items.length) open(items);
+    if (!mobile.matches && total) open(items);
     return {open, close};
 }
