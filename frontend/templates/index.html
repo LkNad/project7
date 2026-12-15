@@ -77,22 +77,6 @@
                                     <a href="{{ url_for('workspace.map_page', feed=key) }}" {% if feed == key %}aria-current="page"{% endif %}>{{ label }}</a>
                                     {% endfor %}
                                 </nav>
-                                <details class="offer-picker" open>
-                                    <summary>Объявления на карте · {{ map_context.listings|length }}</summary>
-                                    <input type="search" id="offer-search" placeholder="Адрес, район или метро" aria-label="Поиск по списку">
-                                    <div class="offer-scroll" id="offer-scroll">
-                                        {% for item in map_context.listings|sort(attribute='id', reverse=true) %}
-                                        <button type="button" class="offer-row" data-offer-id="{{ item.id }}">
-                                            <strong>{{ item.price_compact }} · {{ item.title }}</strong>
-                                            <span>{{ item.address }}</span>
-                                            <small>{{ item.district }}{% if item.metro_station %} · {{ item.metro_station }}{% endif %}{% if item.approximate %} · ≈ примерно{% endif %}</small>
-                                        </button>
-                                        {% else %}
-                                        <p>Нет точек. Проверьте фильтры или выполните импорт.</p>
-                                        {% endfor %}
-                                    </div>
-                                    <p id="no-matches" hidden>Совпадений нет</p>
-                                </details>
                                 <div class="house-key">
                                     <span class="key-home">Цена квартиры</span>
                                     <span class="key-group">Группа</span>
@@ -365,87 +349,7 @@
                     <button type="button" class="btn-link-map compare-jump-btn" id="compare-jump-btn">К сравнению</button>
                 </div>
                 <div id="market-list">
-                {% for listing in listing_cards['items'] %}
-                    <article class="market-result" data-price="{{ listing.price }}" data-area="{{ listing.area }}"
-                             data-meter="{{ listing.price_per_m2 }}" data-rating="{{ loop.revindex }}"
-                             data-location="{{ listing.address }} {{ listing.district }} {{ listing.metro_station or '' }}">
-                        {% if listing.image_url %}
-                        <img loading="lazy" src="{{ listing.image_url }}" referrerpolicy="no-referrer" alt="{{ listing.title }}" class="property-photo">
-                        {% endif %}
-                        <div class="market-address">
-                            <a class="property-title" href="/listing/{{ listing.id }}">{{ listing.rooms ~ '-комн. квартира' if listing.rooms else 'Студия' }}, {{ '%g'|format(listing.area) }} м²{% if listing.floor %}, {{ listing.floor }}{% if listing.total_floors %}/{{ listing.total_floors }}{% endif %} этаж{% endif %}</a>
-                            <p>{{ listing.address }}</p>
-                            <div class="location-line">{% if listing.metro_station %}<span class="metro">М</span> {{ listing.metro_station }}{% if listing.metro_time_min %} · {{ listing.metro_time_min }} мин{% endif %}{% else %}{{ listing.district }}{% endif %}</div>
-                        </div>
-                        <div class="market-price">
-                            <strong>{{ "{:,.0f}".format(listing.price).replace(",", " ") }} ₽</strong>
-                            <span>{{ "{:,.0f}".format(listing.price_per_m2).replace(",", " ") }} ₽/м²</span>
-                        </div>
-                        <div class="market-actions">
-                            <a href="/map?focus_listing={{ listing.id }}">На карте</a>
-                            {% if listing.url %}<a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">Источник ↗</a>{% endif %}
-                        </div>
-                        <div class="market-bottom">
-                            <details>
-                                <summary>Рейтинг {{ "%.1f"|format(listing.scores.object_score) }} · Как рассчитан</summary>
-                            <div class="listing-verdict-row compact-verdict">
-                                {% if listing.marker_note %}<span class="verdict-pill">{{ listing.marker_note }}</span>{% endif %}
-                                <span class="listing-rank-chip">#{{ loop.index }}</span>
-                            </div>
-                            <div class="listing-trust-row compact-trust-row">
-                                <span class="listing-trust-pill">Источник: {{ listing.source_label }}</span>
-                                <span class="listing-trust-pill trust-{{ listing.trust_band }}">{{ listing.source_trust_note }}</span>
-                                <span class="listing-trust-pill trust-{{ listing.geo_precision_tone|default('mid') }}" title="{{ listing.geo_precision_note }}">{{ listing.geo_precision_label }}</span>
-                                <span class="listing-trust-pill freshness-{{ listing.freshness_bucket|default('unknown')|replace('_', '-') }}">{{ listing.freshness_label }}</span>
-                            </div>
-                            <p class="listing-summary-line">{{ listing.explain_summary }}</p>
-                            <div class="listing-stats compact-stats">
-                                <span>{{ listing.rooms }} комн.</span>
-                                <span>{{ listing.area }} м²</span>
-                                <span>{% if listing.metro_station %}{{ listing.metro_station }}{% else %}Метро не указано{% endif %}</span>
-                            </div>
-                            <div class="score-strip compact-score-strip">
-                                <span class="metric-value">Цена/качество {{ "%.0f"|format(listing.scores.value_score) }}</span>
-                                <span class="metric-transport">Транспорт {{ "%.0f"|format(listing.scores.transport_score) }}</span>
-                                <span class="metric-infra">Инфраструктура {{ "%.0f"|format(listing.scores.infra_score) }}</span>
-                                <span class="metric-fit">Соответствие {{ "%.0f"|format(listing.scores.fit_score) }}</span>
-                            </div>
-                            <p class="listing-score-caption">Вклад факторов в итоговую оценку</p>
-                            <div class="score-explainer-row compact-explainer">
-                                {% for part in listing.score_explainer %}
-                                <span class="metric-{{ part.key|replace('_', '-') }}">{{ part.label }} {{ part.share }}%</span>
-                                {% endfor %}
-                            </div>
-                            <div class="stacked-explainer-bar compact-bar" aria-label="Визуальный вклад метрик в score">
-                                {% for part in listing.score_explainer %}
-                                <span class="stacked-segment metric-{{ part.key|replace('_', '-') }}" style="width: {{ part.share }}%" title="{{ part.label }} — {{ part.share }}%"></span>
-                                {% endfor %}
-                            </div>
-                            <details class="explain-box premium-explain-box">
-                                <summary>Подробнее</summary>
-                                <div class="explain-box-inner">
-                                    {% if listing.marker_badge or listing.price_compact %}<div class="why-recommended-badge">{{ listing.marker_badge }}{% if listing.marker_badge and listing.price_compact %} · {% endif %}{{ listing.price_compact }}</div>{% endif %}
-                                    {% if listing.recommendation_reasons %}
-                                    <ul class="reason-list clean-list">
-                                        {% for reason in listing.recommendation_reasons[:3] %}
-                                        <li>{{ reason }}</li>
-                                        {% endfor %}
-                                    </ul>
-                                    {% else %}
-                                    <p class="explain-fallback">Подходит по текущему сценарию и базовым фильтрам выборки.</p>
-                                    {% endif %}
-                                    <p class="listing-caveat"><strong>Что проверить:</strong> {{ listing.caveat }}</p>
-                                </div>
-                            </details>
-                            </details>
-                                <div class="listing-actions listing-actions-primary">
-                                    <button type="button" class="listing-action-btn" data-favorite-toggle="{{ listing.id }}">В избранное</button>
-                                    <button type="button" class="listing-action-btn" data-shortlist-toggle="{{ listing.id }}">В подборку</button>
-                                    <button type="button" class="listing-action-btn" data-compare-toggle="{{ listing.id }}">Сравнить</button>
-                                </div>
-                        </div>
-                    </article>
-                {% endfor %}
+                {% include "_market_cards.html" %}
                 </div>
                 <p id="market-empty" hidden>Объявлений не найдено. Измените адрес или сбросьте фильтры.</p>
                 <button type="button" id="market-more" hidden>Показать ещё</button>
@@ -780,10 +684,11 @@
             {% endif %}
         </div>
     </div>
+    {% if page_kind == 'map' %}
     <script src="{{ url_for('static', filename='vendor/maplibre-gl.js') }}"></script>
         <script>
         (function () {
-            const mapData = {{ map_context|tojson }};
+            const mapData = {{ map_context|compact_json }};
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             const mapElement = document.getElementById('listings-map');
             if (!mapElement || typeof maplibregl === 'undefined') {
@@ -1064,28 +969,6 @@
             syncMapUiState();
             setDetailPanel({ openDrawer: false });
 
-            const picker = document.getElementById('offer-scroll');
-            const search = document.getElementById('offer-search');
-            if (picker && search) {
-                const normalize = value => value.toLowerCase().replaceAll('ё', 'е');
-                search.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
-                search.addEventListener('input', () => {
-                    const words = normalize(search.value).trim().split(/\s+/);
-                    let count = 0;
-                    for (const row of picker.querySelectorAll('button')) {
-                        row.hidden = !words.every(word => normalize(row.textContent).includes(word));
-                        if (!row.hidden) count++;
-                    }
-                    document.getElementById('no-matches').hidden = count > 0;
-                });
-                picker.addEventListener('click', event => {
-                    const row = event.target.closest('button[data-offer-id]');
-                    if (!row) return;
-                    const item = mapData.listings.find(x => x.id === Number(row.dataset.offerId));
-                    if (item) selectOffer(item);
-                });
-            }
-
             function selectOffer(item) {
                 uiState.activeOffer = item.id;
                 uiState.viewMode = 'listings';
@@ -1174,18 +1057,30 @@
                     const el = marker.getElement();
                     const selected = el.offerIds?.some(id => highlightedIds.has(id));
                     el.classList.toggle('feed-selected', Boolean(selected));
+                    if (marker.cluster) {
+                        // A group centroid can be several streets away from the selected home.
+                        const group = marker.cluster;
+                        const home = selected && highlightedIds.size === 1
+                            ? group.items.find(item => highlightedIds.has(item.id)) : null;
+                        marker.setLngLat([home?.lon ?? group.lon, home?.lat ?? group.lat]);
+                        el.querySelector('.house-count').textContent = home
+                            ? (home.approximate ? '≈ ' : '') + formatShortMoney(home.price) + ' · +' + (group.items.length - 1)
+                            : group.items.length;
+                    }
                 }
             }
 
             const feedPanel = createMapFeed({
                 items: mapData.listings || [], escapeHtml, formatMoney,
-                inView(item) {
-                    const point = map.project([item.lon, item.lat]);
+                inView(items) {
                     const bounds = mapElement.getBoundingClientRect();
                     const rail = document.getElementById('map-results').getBoundingClientRect();
-                    const x = point.x + bounds.left;
-                    const y = point.y + bounds.top;
-                    return inViewport(item) && (x > rail.right || y < rail.top || y > rail.bottom);
+                    return visibleListings(items).filter(item => {
+                        const point = map.project([item.lon, item.lat]);
+                        const x = point.x + bounds.left;
+                        const y = point.y + bounds.top;
+                        return x > rail.right || y < rail.top || y > rail.bottom;
+                    });
                 },
                 filters() { setMapSheetState(window.innerWidth <= 760); },
                 highlight(items) {
@@ -1194,12 +1089,17 @@
                 },
                 focus(item, group) {
                     popup.remove();
+                    if (uiState.viewMode !== 'listings' || !uiState.layers.listings) {
+                        uiState.viewMode = 'listings';
+                        uiState.layers.listings = true;
+                        syncMapUiState();
+                    }
                     const narrow = window.innerWidth <= 760;
                     map.easeTo({
                         center: [item.lon, item.lat],
                         zoom: group ? Math.min(map.getZoom() + 2, 18) : 16,
                         offset: narrow ? [0, -window.innerHeight * 0.23] : [205, 0],
-                        duration: 500
+                        duration: 350
                     });
                 }
             });
@@ -1367,20 +1267,19 @@
                 return 'listing';
             }
 
-            function inViewport(item) {
+            function visibleListings(items) {
                 const viewport = map.getBounds();
-                return viewport && viewport.contains([item.lon, item.lat]);
+                return items.filter(item => viewport.contains([item.lon, item.lat]));
             }
 
-            function updateViewportSummary() {
+            function updateViewportSummary(dataset) {
                 if (!viewportListingCount || !viewportDistrictCount || !viewportAvgPrice || !viewportSummaryText) {
                     return;
                 }
-                const visibleListings = (mapData.listings || []).filter(inViewport);
-                const dataset = visibleListings;
                 const visibleDistricts = new Set(dataset.map(function (item) { return item.district; }).filter(Boolean));
                 const avgPrice = dataset.length ? dataset.reduce(function (sum, item) { return sum + Number(item.price || 0); }, 0) / dataset.length : 0;
-                const topListing = dataset.slice().sort(function (a, b) { return Number(b.scenario_score || 0) - Number(a.scenario_score || 0); })[0];
+                const topListing = dataset.reduce((best, item) =>
+                    !best || item.scenario_score > best.scenario_score ? item : best, null);
                 viewportListingCount.textContent = 'На экране · ' + dataset.length;
                 viewportDistrictCount.textContent = 'Районы · ' + visibleDistricts.size;
                 viewportAvgPrice.textContent = dataset.length ? formatShortMoney(avgPrice) : '—';
@@ -1437,9 +1336,7 @@
                 };
             }
 
-            function clusterListings(items, zoom) {
-                const visibleItems = items.filter(inViewport);
-                const dataset = visibleItems;
+            function clusterListings(dataset) {
                 // Keep coincident apartments reachable even at maximum zoom.
                 // Form groups in screen pixels so the icons have room at every latitude.
                 const spacing = window.innerWidth <= 760 ? 56 : 68;
@@ -1746,24 +1643,25 @@
                 });
             }
 
-            function renderListings() {
+            function renderListings(dataset) {
                 const zoom = map.getZoom();
                 const detailZoom = Number(mapData.clustering.detail_zoom || 15);
                 const level = viewLevel(zoom);
                 if (!uiState.layers.listings) return;
                 if (level === 'district') return;
-                const clusters = clusterListings(mapData.listings || [], zoom);
+                const clusters = clusterListings(dataset);
                 clusters.forEach((cluster) => {
                     if (cluster.type === 'cluster') {
                         const prices = cluster.items.map((item) => Number(item.price || 0)).filter(Boolean).sort((a, b) => a - b);
                         const priceRange = prices.length ? `${formatShortMoney(prices[0])}–${formatShortMoney(prices[prices.length - 1])}` : '—';
                         const html = `
-                            <div class="city-house apartment-block" aria-label="Приблизить группу · ${cluster.items.length} объявлений · ${priceRange}">
+                            <div class="city-house apartment-block" aria-label="Открыть группу · ${cluster.items.length} объявлений · ${priceRange}">
                                 <span class="house-count">${cluster.items.length}</span>
                             </div>`;
                         const marker = addHtmlMarker(cluster.lon, cluster.lat, html,
                             'maplibre-html-marker cluster-marker-anchor', null,
                             () => showProperties(cluster.items, cluster));
+                        marker.cluster = cluster;
                         marker.getElement().offerIds = cluster.items.map(item => item.id);
                         return;
                     }
@@ -1785,9 +1683,10 @@
             function redrawMapLayers() {
                 clearMarkers();
                 renderDistricts();
-                renderListings();
+                const dataset = visibleListings(mapData.listings || []);
+                renderListings(dataset);
                 renderSignalCues();
-                updateViewportSummary();
+                updateViewportSummary(dataset);
             }
 
             function getViewportPadding() {
@@ -1899,11 +1798,6 @@
                 }
             });
 
-            map.on('zoomend', function () {
-                if (mapReady) {
-                    redrawMapLayers();
-                }
-            });
             map.on('moveend', function () {
                 if (mapReady) {
                     redrawMapLayers();
@@ -1911,8 +1805,12 @@
             });
         })();
 
+        </script>
+        {% endif %}
+        <script>
         (function () {
-            const listingData = {{ map_context['listings']|tojson if page_kind != 'map' else '[]' }};
+            const listingData = {{ market_index|default([])|compact_json }};
+            window.marketIndex = listingData;
             if (!listingData.length) {
                 return;
             }
@@ -2082,6 +1980,7 @@
                     </article>`;
             }
 
+            document.addEventListener('market-rendered', syncActionButtons);
             function syncActionButtons() {
                 const favorites = window.__serverSavedFavorites || [];
                 const shortlist = window.__serverSavedShortlist || [];
@@ -2103,8 +2002,9 @@
                 });
             }
 
-            document.querySelectorAll('[data-favorite-toggle]').forEach(function (button) {
-                button.addEventListener('click', async function () {
+            document.addEventListener('click', async function (event) {
+                const button = event.target.closest('[data-favorite-toggle]');
+                if (button) {
                     const payload = await toggleServerList('favorite', button.dataset.favoriteToggle);
                     if (!payload) return;
                     const current = new Set(window.__serverSavedFavorites || []);
@@ -2113,11 +2013,12 @@
                     window.__serverSavedFavorites = Array.from(current);
                     syncActionButtons();
                     renderSavedLists();
-                });
+                }
             });
 
-            document.querySelectorAll('[data-shortlist-toggle]').forEach(function (button) {
-                button.addEventListener('click', async function () {
+            document.addEventListener('click', async function (event) {
+                const button = event.target.closest('[data-shortlist-toggle]');
+                if (button) {
                     const payload = await toggleServerList('shortlist', button.dataset.shortlistToggle);
                     if (!payload) return;
                     const current = new Set(window.__serverSavedShortlist || []);
@@ -2126,11 +2027,12 @@
                     window.__serverSavedShortlist = Array.from(current);
                     syncActionButtons();
                     renderSavedLists();
-                });
+                }
             });
 
-            document.querySelectorAll('[data-compare-toggle]').forEach(function (button) {
-                button.addEventListener('click', async function () {
+            document.addEventListener('click', async function (event) {
+                const button = event.target.closest('[data-compare-toggle]');
+                if (button) {
                     const payload = await toggleServerList('compare', button.dataset.compareToggle);
                     if (!payload) return;
                     const current = new Set(window.__serverSavedCompare || []);
@@ -2139,7 +2041,7 @@
                     window.__serverSavedCompare = Array.from(current);
                     syncActionButtons();
                     renderCompare();
-                });
+                }
             });
 
             if (shareShortlistBtn) {

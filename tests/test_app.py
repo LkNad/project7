@@ -140,3 +140,19 @@ def test_market_location_on_map(populated_db_path):
     assert "Москва, проспект Мира, 12" in client.get(
         "/map", query_string={"location": "комсомольский", "action": "reset_filters"}
     ).get_data(as_text=True)
+
+
+def test_catalog_loads_cards_in_bounded_batches(demo_db_path):
+    import json
+    client = create_app({"TESTING": True, "DB_PATH": str(demo_db_path)}).test_client()
+    html = client.get("/").get_data(as_text=True)
+    assert html.count('class="market-result"') == 6
+    assert "const mapData =" not in html
+    index, _ = json.JSONDecoder().raw_decode(html.split("const listingData = ", 1)[1])
+    ids = [row["id"] for row in index[6:18]][::-1]
+    batch = client.get("/market/cards", query_string={"card_id": ids}).get_data(as_text=True)
+    assert batch.count('class="market-result"') == 12
+    positions = [batch.index(f'data-id="{i}"') for i in ids]
+    assert positions == sorted(positions)
+    assert client.get("/market/cards", query_string={"card_id": list(range(13))}).status_code == 400
+    assert 'class="offer-row"' not in client.get("/map").get_data(as_text=True)

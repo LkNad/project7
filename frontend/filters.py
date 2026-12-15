@@ -642,7 +642,7 @@ def _apply_default_price_bounds(filters, filter_options, form=None):
     return adjusted
 
 
-def build_page_context(form=None, db_path=None, user_weights=None):
+def build_page_context(form=None, db_path=None, user_weights=None, *, page_kind=None, card_ids=None):
     all_listings, load_error = load_data_from_db(db_path=db_path)
     current_filters = normalize_filters(form, user_weights=user_weights)
     feed = form.get("feed") if form else None
@@ -657,9 +657,11 @@ def build_page_context(form=None, db_path=None, user_weights=None):
     enriched_listings, computed_districts, recommendations = enrich_listings(all_listings, current_filters)
     districts = (load_districts_from_db(db_path=db_path) if feed == "all" else None) or computed_districts
     filter_options = get_filter_options(enriched_listings, districts)
-    current_filters = _apply_default_price_bounds(current_filters, filter_options, form=form)
-    enriched_listings, computed_districts, recommendations = enrich_listings(all_listings, current_filters)
-    districts = (load_districts_from_db(db_path=db_path) if feed == "all" else None) or computed_districts
+    bounded_filters = _apply_default_price_bounds(current_filters, filter_options, form=form)
+    if bounded_filters != current_filters:
+        current_filters = bounded_filters
+        enriched_listings, computed_districts, recommendations = enrich_listings(all_listings, current_filters)
+        districts = (load_districts_from_db(db_path=db_path) if feed == "all" else None) or computed_districts
     filtered_listings = filter_listings(enriched_listings, current_filters)
     location_query = (form.get("location") or "").strip() if form and form.get("action") != "reset_filters" else ""
     if form and form.get("photos") == "1" and form.get("action") != "reset_filters":
@@ -673,6 +675,10 @@ def build_page_context(form=None, db_path=None, user_weights=None):
             return all(word in location for word in words)
 
         filtered_listings = [item for item in filtered_listings if matches_location(item)]
+    if card_ids is not None:
+        ranked = {item["id"]: dict(item, market_rank=rank)
+                  for rank, item in enumerate(filtered_listings, 1) if item["id"] in card_ids}
+        return {"listing_cards": build_listing_cards_context([ranked[i] for i in card_ids if i in ranked])}
     filtered_districts = [district for district in districts if district["district_score"] >= current_filters["min_district_score"]]
     mode_key = _listing_primary_score_key(current_filters)
     shortlist = sorted(
@@ -715,7 +721,8 @@ def build_page_context(form=None, db_path=None, user_weights=None):
         "districts": filtered_districts,
         "summary": build_summary(filtered_listings),
         "chart": build_chart_context(filtered_listings, current_filters["chart_type"]),
-        "listing_cards": build_listing_cards_context(filtered_listings),
+        "listing_cards": build_listing_cards_context(filtered_listings[:6] if page_kind == "analytics"
+                                                     else [] if page_kind == "map" else filtered_listings),
         "map_context": build_map_context(filtered_listings, filtered_districts, current_filters["map_mode"], shortlist, selected_listing=selected_listing),
         "compare": build_compare_context(filtered_districts, current_filters["compare_districts"]),
         "shortlist": shortlist,

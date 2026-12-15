@@ -1,0 +1,81 @@
+                {% for listing in listing_cards['items'] %}
+                    <article class="market-result" data-id="{{ listing.id }}" data-price="{{ listing.price }}" data-area="{{ listing.area }}"
+                             data-meter="{{ listing.price_per_m2 }}" data-rating="{{ loop.revindex }}"
+                             data-location="{{ listing.address }} {{ listing.district }} {{ listing.metro_station or '' }}">
+                        {% if listing.image_url %}
+                        <img loading="lazy" src="{{ listing.image_url }}" referrerpolicy="no-referrer" alt="{{ listing.title }}" class="property-photo">
+                        {% endif %}
+                        <div class="market-address">
+                            <a class="property-title" href="/listing/{{ listing.id }}">{{ listing.rooms ~ '-комн. квартира' if listing.rooms else 'Студия' }}, {{ '%g'|format(listing.area) }} м²{% if listing.floor %}, {{ listing.floor }}{% if listing.total_floors %}/{{ listing.total_floors }}{% endif %} этаж{% endif %}</a>
+                            <p>{{ listing.address }}</p>
+                            <div class="location-line">{% if listing.metro_station %}<span class="metro">М</span> {{ listing.metro_station }}{% if listing.metro_time_min %} · {{ listing.metro_time_min }} мин{% endif %}{% else %}{{ listing.district }}{% endif %}</div>
+                        </div>
+                        <div class="market-price">
+                            <strong>{{ "{:,.0f}".format(listing.price).replace(",", " ") }} ₽</strong>
+                            <span>{{ "{:,.0f}".format(listing.price_per_m2).replace(",", " ") }} ₽/м²</span>
+                        </div>
+                        <div class="market-actions">
+                            <a href="/map?focus_listing={{ listing.id }}">На карте</a>
+                            {% if listing.url %}<a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">Источник ↗</a>{% endif %}
+                        </div>
+                        <div class="market-bottom">
+                            <details>
+                                <summary>Рейтинг {{ "%.1f"|format(listing.scores.object_score) }} · Как рассчитан</summary>
+                            <div class="listing-verdict-row compact-verdict">
+                                {% if listing.marker_note %}<span class="verdict-pill">{{ listing.marker_note }}</span>{% endif %}
+                                <span class="listing-rank-chip">#{{ listing.market_rank or loop.index }}</span>
+                            </div>
+                            <div class="listing-trust-row compact-trust-row">
+                                <span class="listing-trust-pill">Источник: {{ listing.source_label }}</span>
+                                <span class="listing-trust-pill trust-{{ listing.trust_band }}">{{ listing.source_trust_note }}</span>
+                                <span class="listing-trust-pill trust-{{ listing.geo_precision_tone|default('mid') }}" title="{{ listing.geo_precision_note }}">{{ listing.geo_precision_label }}</span>
+                                <span class="listing-trust-pill freshness-{{ listing.freshness_bucket|default('unknown')|replace('_', '-') }}">{{ listing.freshness_label }}</span>
+                            </div>
+                            <p class="listing-summary-line">{{ listing.explain_summary }}</p>
+                            <div class="listing-stats compact-stats">
+                                <span>{{ listing.rooms }} комн.</span>
+                                <span>{{ listing.area }} м²</span>
+                                <span>{% if listing.metro_station %}{{ listing.metro_station }}{% else %}Метро не указано{% endif %}</span>
+                            </div>
+                            <div class="score-strip compact-score-strip">
+                                <span class="metric-value">Цена/качество {{ "%.0f"|format(listing.scores.value_score) }}</span>
+                                <span class="metric-transport">Транспорт {{ "%.0f"|format(listing.scores.transport_score) }}</span>
+                                <span class="metric-infra">Инфраструктура {{ "%.0f"|format(listing.scores.infra_score) }}</span>
+                                <span class="metric-fit">Соответствие {{ "%.0f"|format(listing.scores.fit_score) }}</span>
+                            </div>
+                            <p class="listing-score-caption">Вклад факторов в итоговую оценку</p>
+                            <div class="score-explainer-row compact-explainer">
+                                {% for part in listing.score_explainer %}
+                                <span class="metric-{{ part.key|replace('_', '-') }}">{{ part.label }} {{ part.share }}%</span>
+                                {% endfor %}
+                            </div>
+                            <div class="stacked-explainer-bar compact-bar" aria-label="Визуальный вклад метрик в score">
+                                {% for part in listing.score_explainer %}
+                                <span class="stacked-segment metric-{{ part.key|replace('_', '-') }}" style="width: {{ part.share }}%" title="{{ part.label }} — {{ part.share }}%"></span>
+                                {% endfor %}
+                            </div>
+                            <details class="explain-box premium-explain-box">
+                                <summary>Подробнее</summary>
+                                <div class="explain-box-inner">
+                                    {% if listing.marker_badge or listing.price_compact %}<div class="why-recommended-badge">{{ listing.marker_badge }}{% if listing.marker_badge and listing.price_compact %} · {% endif %}{{ listing.price_compact }}</div>{% endif %}
+                                    {% if listing.recommendation_reasons %}
+                                    <ul class="reason-list clean-list">
+                                        {% for reason in listing.recommendation_reasons[:3] %}
+                                        <li>{{ reason }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                    {% else %}
+                                    <p class="explain-fallback">Подходит по текущему сценарию и базовым фильтрам выборки.</p>
+                                    {% endif %}
+                                    <p class="listing-caveat"><strong>Что проверить:</strong> {{ listing.caveat }}</p>
+                                </div>
+                            </details>
+                            </details>
+                                <div class="listing-actions listing-actions-primary">
+                                    <button type="button" class="listing-action-btn" data-favorite-toggle="{{ listing.id }}">В избранное</button>
+                                    <button type="button" class="listing-action-btn" data-shortlist-toggle="{{ listing.id }}">В подборку</button>
+                                    <button type="button" class="listing-action-btn" data-compare-toggle="{{ listing.id }}">Сравнить</button>
+                                </div>
+                        </div>
+                    </article>
+                {% endfor %}

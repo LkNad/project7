@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from jinja2.utils import htmlsafe_json_dumps
+
 from backend.sources import catalog_rows, trends
 
 from flask import Blueprint, current_app, make_response, render_template, request
@@ -11,11 +13,51 @@ from main.web import apply_saved_state, get_or_create_visitor_id, load_data_qual
 workspace_bp = Blueprint("workspace", __name__)
 
 
+@workspace_bp.app_template_filter("compact_json")
+def compact_json(data):
+    return htmlsafe_json_dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
+def _prepare_browser_data(context, page_kind):
+    points = context["map_context"]["listings"]
+    if page_kind == "map":
+        fields = ("id title address district price rooms area floor total_floors lat lon "
+                  "metro_station metro_time_min image_url url price_per_m2 approximate "
+                  "price_compact scenario_score marker_tone freshness_label source_label "
+                  "source_trust_score geo_precision_note").split()
+        context["map_context"]["listings"] = [{k: p.get(k) for k in fields} for p in points]
+        return
+
+    by_id = {p["id"]: p for p in points}
+    index = []
+    for rank, item in enumerate(context["listings"], 1):
+        point = by_id.get(item["id"], {})
+        row = {key: item.get(key) for key in ("id", "title", "district", "price", "area", "scores")}
+        row.update(rating=rank, meter=item.get("price_per_m2"), photo=bool(item.get("image_url")),
+                   location=" ".join(item.get(k) or "" for k in ("address", "district", "metro_station")),
+                   price_compact=point.get("price_compact", str(item.get("price"))),
+                   confidence_score=point.get("confidence_score", "—"), marker_note=point.get("marker_note"))
+        index.append(row)
+    context["market_index"] = index
+
+
+@workspace_bp.get("/market/cards")
+def market_cards():
+    ids = list(dict.fromkeys(request.args.getlist("card_id", type=int)))
+    if not 1 <= len(ids) <= 12:
+        return "Invalid card selection", 400
+    db_path = current_app.config.get("DB_PATH")
+    context = build_page_context(form=request.args, db_path=db_path, user_weights=load_user_weights(db_path),
+                                 card_ids=ids)
+    return render_template("_market_cards.html", **context)
+
+
 def _render_workspace(template_name, page_kind):
     form = request.form if request.method == "POST" else request.args
     db_path = current_app.config.get("DB_PATH")
     user_weights = load_user_weights(db_path)
-    context = build_page_context(form=form, db_path=db_path, user_weights=user_weights)
+    context = build_page_context(form=form, db_path=db_path, user_weights=user_weights, page_kind=page_kind)
+    _prepare_browser_data(context, page_kind)
     visitor_id = get_or_create_visitor_id()
     context = apply_saved_state(context, load_saved_lists(db_path, visitor_id))
     context["data_quality_report"] = load_data_quality(db_path)

@@ -36,7 +36,7 @@ function createMapFeed({items, escapeHtml, formatMoney, focus, filters, highligh
         return `<article data-id="${Number(item.id)}">
             ${image ? `<button class="feed-picture" aria-label="Увеличить фото"><img loading="lazy" referrerpolicy="no-referrer" src="${image}" alt="${escapeHtml(title)}"></button>` : ''}
             <div class="feed-copy">
-                <a class="feed-price" href="/listing/${Number(item.id)}">${formatMoney(item.price)}</a>
+                <span class="feed-price">${formatMoney(item.price)}</span>
                 <strong>${escapeHtml(title)}</strong>
                 <p>${escapeHtml(item.address)}</p>
                 <small>${escapeHtml(metro || '')}</small>
@@ -92,7 +92,7 @@ function createMapFeed({items, escapeHtml, formatMoney, focus, filters, highligh
         highlight([]);
     }
     search.oninput = () => { limit = 12; render(); cards.scrollTop = 0; };
-    area.onclick = () => open(items.filter(inView), { area: true });
+    area.onclick = () => open(inView(items), { area: true });
     sort.onchange = () => { limit = 12; render(); cards.scrollTop = 0; };
     zoom.onclick = () => focus(selectedGroup || selection[0], Boolean(selectedGroup));
     back.onclick = () => open(items);
@@ -122,7 +122,7 @@ function createMapFeed({items, escapeHtml, formatMoney, focus, filters, highligh
             img.alt = item.title;
             dialog.querySelector('p').textContent = item.address;
             dialog.showModal();
-        } else if (event.target.closest('[data-focus]')) {
+        } else if (!event.target.closest('a')) {
             focus(item, false);
             highlight([item]);
             cards.querySelector('.focused')?.classList.remove('focused');

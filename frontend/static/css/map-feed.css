@@ -94,3 +94,7 @@
     .results-open .maplibregl-ctrl-bottom-right {bottom:55dvh}
     #feed-search {height:33px;margin-bottom:6px}
 }
+
+#feed-cards article {cursor:pointer}
+#feed-cards article:hover {background:#f4f8f6}
+#feed-cards article.focused {background:#e8f4ef;box-shadow:inset 4px 0 #096054}
